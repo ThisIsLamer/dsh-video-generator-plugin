@@ -58,6 +58,15 @@ const ctx = {
       if (!isTranslation) {
         assert.match(options.system, /MUST be written in English only/, 'improve prompt must demand English output')
       }
+      const userText = options.messages[0].content[0].text
+      assert.equal(options.messages[0].role, 'user')
+      // The language rule must also travel inside the user message, not only the system slot.
+      if (isTranslation) {
+        assert.match(userText, /Text:\n/, 'translation pass wraps the text')
+      } else {
+        assert.match(userText, /MUST be written in English only/, 'instruction embedded in the user message')
+        assert.match(userText, /Draft:\n/, 'draft follows the instruction')
+      }
       async function* generate() {
         yield { type: 'block-start', index: 0, blockType: 'text' }
         // First pass: the model ignores the rule and answers in Russian (user-reported bug).

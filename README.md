@@ -32,6 +32,9 @@ for example a Wan 2.2 I2V model served by SGLang behind a LiteLLM gateway.
   - MP4 encoding preset (`x264_preset`), output quality, ×2–×4 upscaling
   - a free-form **extra request JSON** field merged into the request as-is
     (e.g. a per-request LoRA selection)
+- **Persistent form** — every field (prompt, negative prompt, reference image, size,
+  duration, steps, seed, advanced options) survives panel switches, page reloads,
+  and browser restarts; a two-click reset button clears it all.
 - **Live job follow-up** — status and denoising progress while polling; the job id
   survives a page reload, and the host keeps polling in the background so a finished
   video is saved even if you closed the tab. Jobs can be cancelled while queued or

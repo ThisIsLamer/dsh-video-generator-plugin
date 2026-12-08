@@ -63,6 +63,9 @@ window.__ModuleLoader__.load({
       'generate.improveError': 'Could not improve the prompt: {message}',
       'generate.improveEnglishHint': 'The improved prompt always comes back in English — the video model understands it best',
       'generate.improveNegative': 'Improve negative',
+      'generate.reset': 'Reset form',
+      'generate.resetConfirm': 'Click again to reset',
+      'generate.resetDone': 'Form cleared',
       'generate.reference': 'Reference image (image to video)',
       'generate.referenceHint': 'The first frame; required — this endpoint is image-to-video. Aspect ratio carries into the video',
       'generate.referenceUpload': 'Choose image',
@@ -169,6 +172,9 @@ window.__ModuleLoader__.load({
       'generate.improveError': 'Не удалось улучшить описание: {message}',
       'generate.improveEnglishHint': 'Улучшенное описание всегда на английском — видео-модель понимает его лучше всего',
       'generate.improveNegative': 'Улучшить негатив',
+      'generate.reset': 'Сбросить всё',
+      'generate.resetConfirm': 'Нажмите ещё раз для сброса',
+      'generate.resetDone': 'Форма очищена',
       'generate.reference': 'Картинка-референс (image to video)',
       'generate.referenceHint': 'Стартовый кадр; обязателен — эндпоинт работает как image-to-video. Аспект картинки переносится в видео',
       'generate.referenceUpload': 'Выбрать картинку',
@@ -399,6 +405,32 @@ window.__ModuleLoader__.load({
       }, h('span', { className: 'wv-switchThumb' }))
     }
 
+    // ------------------------------------------------------------- draft ----
+
+    /** localStorage key holding the generate form between visits. */
+    const DRAFT_KEY = 'wan-video:draft'
+    /** Data-URI references above this size are not kept in the draft. */
+    const REFERENCE_DRAFT_LIMIT = 1_500_000
+
+    function readDraft() {
+      try {
+        const raw = window.localStorage.getItem(DRAFT_KEY)
+        if (raw === null) return {}
+        const data = JSON.parse(raw)
+        return typeof data === 'object' && data !== null ? data : {}
+      } catch {
+        return {}
+      }
+    }
+
+    function storedReference(draft) {
+      const reference = draft.reference
+      if (typeof reference?.value !== 'string' || reference.value.length > REFERENCE_DRAFT_LIMIT) return null
+      return { value: reference.value, name: typeof reference.name === 'string' ? reference.name : '' }
+    }
+
+    const initialDraft = readDraft()
+
     // --------------------------------------------------------------- page ----
 
     const DURATIONS = [
@@ -431,24 +463,24 @@ window.__ModuleLoader__.load({
       }, [modelGroups])
 
       // ---- form state ----
-      const [prompt, setPrompt] = useState('')
-      const [negativePrompt, setNegativePrompt] = useState('')
-      const [seedText, setSeedText] = useState('')
-      const [reference, setReference] = useState(null) // { value, name } | null
-      const [referenceUrlDraft, setReferenceUrlDraft] = useState('')
-      const [sizeMode, setSizeMode] = useState('832x480')
-      const [customWidth, setCustomWidth] = useState('832')
-      const [customHeight, setCustomHeight] = useState('480')
-      const [durationFrames, setDurationFrames] = useState(81)
-      const [customFrames, setCustomFrames] = useState('81')
-      const [stepsMode, setStepsMode] = useState(4)
-      const [customSteps, setCustomSteps] = useState('4')
-      const [x264Preset, setX264Preset] = useState('fast')
-      const [outputQuality, setOutputQuality] = useState('default')
-      const [upscale, setUpscale] = useState(false)
-      const [upscaleScale, setUpscaleScale] = useState(2)
-      const [extraText, setExtraText] = useState('')
-      const [advancedOpen, setAdvancedOpen] = useState(false)
+      const [prompt, setPrompt] = useState(typeof initialDraft.prompt === 'string' ? initialDraft.prompt : '')
+      const [negativePrompt, setNegativePrompt] = useState(typeof initialDraft.negativePrompt === 'string' ? initialDraft.negativePrompt : '')
+      const [seedText, setSeedText] = useState(typeof initialDraft.seedText === 'string' ? initialDraft.seedText : '')
+      const [reference, setReference] = useState(storedReference(initialDraft))
+      const [referenceUrlDraft, setReferenceUrlDraft] = useState(typeof initialDraft.referenceUrlDraft === 'string' ? initialDraft.referenceUrlDraft : '')
+      const [sizeMode, setSizeMode] = useState(typeof initialDraft.sizeMode === 'string' ? initialDraft.sizeMode : '832x480')
+      const [customWidth, setCustomWidth] = useState(typeof initialDraft.customWidth === 'string' ? initialDraft.customWidth : '832')
+      const [customHeight, setCustomHeight] = useState(typeof initialDraft.customHeight === 'string' ? initialDraft.customHeight : '480')
+      const [durationFrames, setDurationFrames] = useState(Number.isInteger(initialDraft.durationFrames) ? initialDraft.durationFrames : 97)
+      const [customFrames, setCustomFrames] = useState(typeof initialDraft.customFrames === 'string' ? initialDraft.customFrames : '97')
+      const [stepsMode, setStepsMode] = useState(Number.isInteger(initialDraft.stepsMode) ? initialDraft.stepsMode : 4)
+      const [customSteps, setCustomSteps] = useState(typeof initialDraft.customSteps === 'string' ? initialDraft.customSteps : '4')
+      const [x264Preset, setX264Preset] = useState(typeof initialDraft.x264Preset === 'string' ? initialDraft.x264Preset : 'fast')
+      const [outputQuality, setOutputQuality] = useState(typeof initialDraft.outputQuality === 'string' ? initialDraft.outputQuality : 'default')
+      const [upscale, setUpscale] = useState(initialDraft.upscale === true)
+      const [upscaleScale, setUpscaleScale] = useState(Number.isInteger(initialDraft.upscaleScale) ? initialDraft.upscaleScale : 2)
+      const [extraText, setExtraText] = useState(typeof initialDraft.extraText === 'string' ? initialDraft.extraText : '')
+      const [advancedOpen, setAdvancedOpen] = useState(initialDraft.advancedOpen === true)
       const [improveChoice, setImproveChoice] = useState('')
 
       // ---- job state ----
@@ -462,6 +494,7 @@ window.__ModuleLoader__.load({
       const [generating, setGenerating] = useState(false)
       const [improving, setImproving] = useState(false)
       const [improvingNegative, setImprovingNegative] = useState(false)
+      const [resetArmed, setResetArmed] = useState(false)
       const [formError, setFormError] = useState(null)
       const [formNotice, setFormNotice] = useState(null)
       const [settingsOpen, setSettingsOpen] = useState(false)
@@ -590,6 +623,37 @@ window.__ModuleLoader__.load({
       }, [activeJobId]) // eslint-disable-line react-hooks/exhaustive-deps
 
       // ---- actions ----
+
+      // Persist the form between panel switches, page reloads, and browser restarts.
+      useEffect(() => {
+        const payload = {
+          prompt, negativePrompt, seedText,
+          ...(reference !== null && reference.value.length <= REFERENCE_DRAFT_LIMIT ? { reference } : {}),
+          referenceUrlDraft, sizeMode, customWidth, customHeight,
+          durationFrames, customFrames, stepsMode, customSteps,
+          x264Preset, outputQuality, upscale, upscaleScale, extraText, advancedOpen,
+        }
+        try { window.localStorage.setItem(DRAFT_KEY, JSON.stringify(payload)) } catch { /* over quota: skip */ }
+      }, [prompt, negativePrompt, seedText, reference, referenceUrlDraft, sizeMode, customWidth, customHeight, durationFrames, customFrames, stepsMode, customSteps, x264Preset, outputQuality, upscale, upscaleScale, extraText, advancedOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+
+      /** Clear every field and the stored draft; the first click only arms. */
+      const onReset = () => {
+        if (resetArmed !== true) {
+          setResetArmed(true)
+          setTimeout(() => { setResetArmed(false) }, 3000)
+          return
+        }
+        setResetArmed(false)
+        setPrompt(''); setNegativePrompt(''); setSeedText('')
+        setReference(null); setReferenceUrlDraft('')
+        setSizeMode('832x480'); setCustomWidth('832'); setCustomHeight('480')
+        setDurationFrames(97); setCustomFrames('97'); setStepsMode(4); setCustomSteps('4')
+        setX264Preset('fast'); setOutputQuality('default'); setUpscale(false); setUpscaleScale(2)
+        setExtraText(''); setAdvancedOpen(false)
+        try { window.localStorage.removeItem(DRAFT_KEY) } catch { /* best effort */ }
+        setFormError(null)
+        setFormNotice(t('generate.resetDone'))
+      }
 
       const onImprove = async () => {
         if (prompt.trim() === '' || improving) return
@@ -1036,7 +1100,12 @@ window.__ModuleLoader__.load({
                 type: 'button', className: 'wv-btn primary',
                 disabled: generating || improving || prompt.trim() === '' || reference === null,
                 onClick: onGenerate,
-              }, generating === true ? t('generate.generating') : t('generate.submit'))),
+              }, generating === true ? t('generate.generating') : t('generate.submit')),
+              h('button', {
+                type: 'button', className: 'wv-btn ghost wv-rowRight',
+                disabled: generating || improving || improvingNegative,
+                onClick: onReset,
+              }, resetArmed === true ? t('generate.resetConfirm') : t('generate.reset'))),
 
             // ---------------------------------------------------------- job --
             job !== null

@@ -42,6 +42,10 @@ served through the OpenAI Videos API (`POST /videos` → `GET /videos/{id}` →
   denoising progress; the job id survives a page reload, and the host keeps
   polling in the background so a finished video is saved even if the page was
   closed. Jobs can be cancelled while queued or running.
+- **Persistent form.** Every field of the generate form — prompt, negative
+  prompt, reference image, size, duration, steps, seed, advanced options — is
+  kept in browser storage, so switching panels, leaving the page, or reloading
+  loses nothing; a two-click **Reset form** button clears it all.
 - **Local library.** Completed videos download automatically into the save
   directory right after completion — the endpoint keeps finished files only
   briefly — together with the reference image, and the library lists them with

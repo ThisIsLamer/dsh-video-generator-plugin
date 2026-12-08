@@ -790,12 +790,38 @@ const IMPROVE_NEGATIVE_SYSTEM = [
   'Answer with the comma-separated English terms only — no preamble, no quotes, no explanations.',
 ].join(' ')
 
+/** Instruction embedded in the user message, so the language rule reaches the
+ *  model even when a gateway or adapter drops the system slot. */
+const PROMPT_INSTRUCTION = [
+  'Rewrite the draft below as one vivid video-generation prompt for the Wan 2.2 model.',
+  'The output MUST be written in English only — when the draft is in Russian or any other language, fully translate it.',
+  'Reply with nothing except the improved English prompt — no preamble, no quotes, no explanations.',
+  '',
+  'Draft:',
+].join('\n')
+
+/** Same, for the negative prompt. */
+const NEGATIVE_INSTRUCTION = [
+  'Rewrite the draft below as the negative prompt for the Wan 2.2 model: one comma-separated line of concise English terms describing what the video must NOT contain.',
+  'The output MUST be written in English only — when the draft is in Russian or any other language, fully translate it.',
+  'Reply with nothing except the comma-separated English terms — no preamble, no quotes, no explanations.',
+  '',
+  'Draft:',
+].join('\n')
+
 /** Fallback pass used only when the first answer still contains Cyrillic. */
 const TRANSLATE_SYSTEM = [
   'You are a translator.',
   'Translate the user\'s text into plain English.',
   'Output ONLY the English translation — no preamble, no quotes, no explanations.',
 ].join(' ')
+
+const TRANSLATE_INSTRUCTION = [
+  'Translate the text below into plain English.',
+  'Reply with nothing except the English translation — no preamble, no quotes, no explanations.',
+  '',
+  'Text:',
+].join('\n')
 
 /** One complete llm call returning its assembled text; failures become upstream errors. */
 async function streamText(ctx, options) {
@@ -816,11 +842,12 @@ async function streamText(ctx, options) {
 }
 
 async function improvePrompt(ctx, prompt, provider, model, kind, signal) {
+  const instruction = kind === 'negative' ? NEGATIVE_INSTRUCTION : PROMPT_INSTRUCTION
   let improved = await streamText(ctx, {
     provider,
     model,
     system: kind === 'negative' ? IMPROVE_NEGATIVE_SYSTEM : IMPROVE_SYSTEM,
-    messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
+    messages: [{ role: 'user', content: [{ type: 'text', text: `${instruction}\n${prompt}` }] }],
     temperature: 0.4,
     maxTokens: 700,
     purpose: 'wan-video-prompt-improve',
@@ -833,7 +860,7 @@ async function improvePrompt(ctx, prompt, provider, model, kind, signal) {
       provider,
       model,
       system: TRANSLATE_SYSTEM,
-      messages: [{ role: 'user', content: [{ type: 'text', text: improved }] }],
+      messages: [{ role: 'user', content: [{ type: 'text', text: `${TRANSLATE_INSTRUCTION}\n${improved}` }] }],
       temperature: 0,
       maxTokens: 700,
       purpose: 'wan-video-prompt-improve',
