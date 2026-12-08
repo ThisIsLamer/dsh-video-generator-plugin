@@ -20,7 +20,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'wanVideo'
     /** Must equal package.json's version; the host reports its own in /state. */
-    const CLIENT_VERSION = '1.3.1'
+    const CLIENT_VERSION = '1.3.2'
     const PANEL_ID = 'wan-video'
     const JOB_STORAGE_KEY = 'wan-video:activeJob'
 
@@ -120,7 +120,9 @@ window.__ModuleLoader__.load({
       'job.cancelled': 'The job was cancelled',
       'job.saveError': 'The video was generated but could not be saved: {message}',
       'job.failed': 'The generation server failed the job: {message}',
-      'job.serverFault': '— the error comes from the generation server, not the plugin; retry later or ask its operator to restart the wan service.',
+      'job.serverFault': 'This text is exactly what the generation server returned — the cause after the last colon is empty on its side, so the traceback is only in its own logs. Ask the operator to restart the wan service.',
+      'job.rawResponse': 'Raw server response',
+      'job.failed': 'Generation failed',
       'job.savedTo': 'Saved to {path}',
       'job.download': 'Download',
       'job.resumed': 'Restored the job from your last visit',
@@ -239,7 +241,9 @@ window.__ModuleLoader__.load({
       'job.cancelled': 'Задача отменена',
       'job.saveError': 'Видео сгенерировано, но не сохранилось: {message}',
       'job.failed': 'Сервер генерации не смог выполнить задачу: {message}',
-      'job.serverFault': '— ошибка на стороне сервера генерации, не плагина; повторите позже или попросите оператора перезапустить wan-сервис.',
+      'job.serverFault': 'Это ровно тот текст, что вернул сервер генерации — причина после последнего двоеточия у него пустая, поэтому traceback есть только в его логах. Попросите оператора перезапустить wan-сервис.',
+      'job.rawResponse': 'Сырой ответ сервера',
+      'job.failed': 'Генерация не удалась',
       'job.savedTo': 'Сохранено в {path}',
       'job.download': 'Скачать',
       'job.resumed': 'Задача восстановлена после перезагрузки страницы',
@@ -304,6 +308,8 @@ window.__ModuleLoader__.load({
 .wv-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .wv-rowRight{margin-left:auto}
 .wv-error{margin:0;padding:8px 12px;border-radius:var(--dsw-radius-md);font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary);background:transparent;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}
+.wv-errorText{margin:0;word-break:break-word}
+.wv-error .wv-details{margin-top:4px;border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 30%,transparent)}
 .wv-warn{font-size:12px;line-height:18px;color:var(--dsw-alias-state-warn-label,var(--dsw-alias-label-primary))}
 .wv-notice{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-success-primary)}
 .wv-pill{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border:none;border-radius:999px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2)}
@@ -581,6 +587,7 @@ window.__ModuleLoader__.load({
       const [jobStartedAt, setJobStartedAt] = useState(null)
       const [jobNotice, setJobNotice] = useState(null)
       const [jobError, setJobError] = useState(null)
+      const [jobHint, setJobHint] = useState(null)
       const [elapsed, setElapsed] = useState(null)
 
       // ---- busy flags ----
@@ -690,12 +697,11 @@ window.__ModuleLoader__.load({
         }
         if (next.status === 'failed') {
           try { window.localStorage.removeItem(JOB_STORAGE_KEY) } catch { /* best effort */ }
-          const raw = typeof next.error?.message === 'string' && next.error.message.trim() !== ''
-            ? next.error.message.trim()
-            : t('common.unknownError')
-          // The scheduler reports a crash with an empty cause; that is a server-side fault.
-          const message = /Error executing request [\w-]+:\s*$/.test(raw) ? `${raw} ${t('job.serverFault')}` : raw
-          setJobError(t('job.failed', { message }))
+          // Verbatim server text: never rewritten, so the exact wording reaches the user.
+          const raw = typeof next.error?.message === 'string' ? next.error.message : ''
+          setJobError(raw !== '' ? raw : t('common.unknownError'))
+          // The scheduler reports a crash with an empty cause; note where the fault is.
+          setJobHint(/Error executing request [\w-]+:\s*$/.test(raw) ? t('job.serverFault') : null)
         }
         if (next.status === 'unknown') {
           try { window.localStorage.removeItem(JOB_STORAGE_KEY) } catch { /* best effort */ }
@@ -889,6 +895,7 @@ window.__ModuleLoader__.load({
         setFormError(null)
         setFormNotice(null)
         setJobError(null)
+        setJobHint(null)
         setJobNotice(null)
         try {
           const seed = seedText.trim() === '' ? undefined : Number(seedText.trim())
@@ -1269,7 +1276,18 @@ window.__ModuleLoader__.load({
                       h('button', { type: 'button', className: 'wv-btn sm ghost wv-rowRight', onClick: onCancelJob }, t('job.cancel')))
                     : null),
                 jobNotice !== null ? h('p', { className: 'wv-hint' }, jobNotice) : null,
-                jobError !== null && jobError !== '' ? h('p', { className: 'wv-error', role: 'alert' }, jobError || t('common.unknownError')) : null,
+                jobError !== null && jobError !== ''
+                  ? h('div', { className: 'wv-error', role: 'alert' },
+                    h('p', { className: 'wv-errorText' }, jobError),
+                    jobHint !== null ? h('p', { className: 'wv-hint' }, jobHint) : null,
+                    h('details', { className: 'wv-details' },
+                      h('summary', null, t('job.rawResponse')),
+                      h('textarea', {
+                        className: 'wv-code', readOnly: true, rows: 10, spellCheck: false,
+                        'aria-label': t('job.rawResponse'),
+                        value: JSON.stringify(job ?? {}, null, 2),
+                      })))
+                  : null,
                 job?.status === 'completed' && job?.saveError !== undefined && job?.saveError !== null
                   ? h('p', { className: 'wv-error' }, t('job.saveError', { message: String(job.saveError) }))
                   : null,
