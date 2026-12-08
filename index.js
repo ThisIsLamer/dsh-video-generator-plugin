@@ -15,12 +15,21 @@
  *   longer watches so finished videos are never lost.
  */
 
-import { createReadStream } from 'node:fs'
+import { createReadStream, readFileSync } from 'node:fs'
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { Readable } from 'node:stream'
+
+/** Version of the host half actually running, read from the package on load. */
+const HOST_VERSION = (() => {
+  try {
+    return JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version ?? 'unknown'
+  } catch {
+    return 'unknown'
+  }
+})()
 
 /** JSON error response usable from module-level helpers. */
 const jsonFail = (status, message) => Response.json({ error: { message } }, { status })
@@ -150,7 +159,7 @@ export function apply(ctx, config = {}) {
           reference: params.reference,
           prompt,
           saved: undefined,
-          error: undefined,
+          saveError: undefined,
           createdAt: Date.now(),
         })
         return json({ job })
@@ -171,14 +180,15 @@ export function apply(ctx, config = {}) {
           throw error
         }
         const entry = tracked.get(id)
-        if (job?.status === 'completed' && entry !== undefined && entry.saved === undefined && entry.error === undefined) {
+        if (job?.status === 'completed' && entry !== undefined && entry.saved === undefined && entry.saveError === undefined) {
           try {
             await ensureSaved(ctx, settings, id, entry)
           } catch (error) {
-            entry.error = messageOf(error)
+            entry.saveError = messageOf(error)
           }
         }
-        return json({ job, saved: entry?.saved, saveError: entry?.error })
+        if (job?.status === 'failed' && entry !== undefined) entry.failed = true
+        return json({ job, saved: entry?.saved, saveError: job?.status === 'completed' ? entry?.saveError : undefined })
       }),
     },
     {
@@ -204,10 +214,10 @@ export function apply(ctx, config = {}) {
         if (entry === undefined) {
           const job = await upstreamJson(ctx, settings, `/videos/${id}`, { method: 'GET' })
           if (job?.status !== 'completed') throw badRequest('job is not completed yet')
-          entry = { request: {}, prompt: typeof body.prompt === 'string' ? body.prompt : '', saved: undefined, error: undefined, createdAt: Date.now() }
+          entry = { request: {}, prompt: typeof body.prompt === 'string' ? body.prompt : '', saved: undefined, saveError: undefined, createdAt: Date.now() }
           tracked.set(id, entry)
         }
-        if (entry.error !== undefined) throw badRequest(`earlier save attempt failed: ${entry.error}`)
+        if (entry.saveError !== undefined) throw badRequest(`earlier save attempt failed: ${entry.saveError}`)
         await ensureSaved(ctx, settings, id, entry)
         return json({ entry: entry.saved })
       }),
@@ -322,7 +332,7 @@ async function persistConfig(ctx, changes) {
 // ------------------------------------------------------------------ state --
 
 async function buildState(ctx, settings, tracked) {
-  const active = [...tracked.entries()].find(([, value]) => value.saved === undefined && value.error === undefined)
+  const active = [...tracked.entries()].find(([, value]) => value.saved === undefined && value.saveError === undefined && value.failed !== true)
   let modelInfo = null
   try {
     modelInfo = await fetchModelInfo(ctx, settings)
@@ -330,6 +340,7 @@ async function buildState(ctx, settings, tracked) {
     modelInfo = null
   }
   return {
+    version: HOST_VERSION,
     settings: { ...settings },
     key: await describeKey(ctx),
     modelInfo,
@@ -577,7 +588,7 @@ function jobIdFromUrl(request) {
 
 async function pollTrackedJobs(ctx, settings, tracked) {
   for (const [id, entry] of [...tracked.entries()]) {
-    if (entry.saved !== undefined || entry.error !== undefined) continue
+    if (entry.saved !== undefined || entry.saveError !== undefined || entry.failed === true) continue
     let job
     try {
       job = await upstreamJson(ctx, settings, `/videos/${id}`, { method: 'GET' })
@@ -592,10 +603,10 @@ async function pollTrackedJobs(ctx, settings, tracked) {
       try {
         await ensureSaved(ctx, settings, id, entry)
       } catch (error) {
-        entry.error = messageOf(error)
+        entry.saveError = messageOf(error)
       }
     } else if (job?.status === 'failed') {
-      entry.error = job?.error?.message ?? 'generation failed'
+      entry.failed = true
     }
   }
 }

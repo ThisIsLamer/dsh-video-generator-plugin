@@ -19,6 +19,8 @@ window.__ModuleLoader__.load({
     const h = React.createElement
 
     const NS = 'wanVideo'
+    /** Must equal package.json's version; the host reports its own in /state. */
+    const CLIENT_VERSION = '1.3.1'
     const PANEL_ID = 'wan-video'
     const JOB_STORAGE_KEY = 'wan-video:activeJob'
 
@@ -117,6 +119,8 @@ window.__ModuleLoader__.load({
       'job.cancel': 'Cancel job',
       'job.cancelled': 'The job was cancelled',
       'job.saveError': 'The video was generated but could not be saved: {message}',
+      'job.failed': 'The generation server failed the job: {message}',
+      'job.serverFault': '— the error comes from the generation server, not the plugin; retry later or ask its operator to restart the wan service.',
       'job.savedTo': 'Saved to {path}',
       'job.download': 'Download',
       'job.resumed': 'Restored the job from your last visit',
@@ -136,6 +140,7 @@ window.__ModuleLoader__.load({
       'common.error': 'Something went wrong: {message}',
       'common.retry': 'Retry',
       'common.unknownError': 'Unknown error',
+      'common.hostOutdated': 'The plugin\'s host half is outdated ({host}, page is {client}): some actions will fail. Open Plugins, switch Wan video off and on again — or restart the harness.',
       'common.loading': 'Loading…',
       'common.close': 'Close',
     }
@@ -233,6 +238,8 @@ window.__ModuleLoader__.load({
       'job.cancel': 'Отменить задачу',
       'job.cancelled': 'Задача отменена',
       'job.saveError': 'Видео сгенерировано, но не сохранилось: {message}',
+      'job.failed': 'Сервер генерации не смог выполнить задачу: {message}',
+      'job.serverFault': '— ошибка на стороне сервера генерации, не плагина; повторите позже или попросите оператора перезапустить wan-сервис.',
       'job.savedTo': 'Сохранено в {path}',
       'job.download': 'Скачать',
       'job.resumed': 'Задача восстановлена после перезагрузки страницы',
@@ -252,6 +259,7 @@ window.__ModuleLoader__.load({
       'common.error': 'Что-то пошло не так: {message}',
       'common.retry': 'Повторить',
       'common.unknownError': 'Неизвестная ошибка',
+      'common.hostOutdated': 'Хостовая часть плагина устарела ({host}, страница — {client}): часть функций не сработает. Откройте Plugins, выключите и снова включите Wan video — или перезапустите харнесс.',
       'common.loading': 'Загрузка…',
       'common.close': 'Закрыть',
     }
@@ -674,7 +682,7 @@ window.__ModuleLoader__.load({
         setJob(current => ({
           ...next,
           saved: data.saved ?? current?.saved,
-          saveError: data.saveError ?? undefined,
+          saveError: next.status === 'completed' ? (data.saveError ?? undefined) : undefined,
         }))
         if (next.status === 'completed' && data.saved !== undefined && data.saved !== null) {
           try { window.localStorage.removeItem(JOB_STORAGE_KEY) } catch { /* best effort */ }
@@ -682,8 +690,12 @@ window.__ModuleLoader__.load({
         }
         if (next.status === 'failed') {
           try { window.localStorage.removeItem(JOB_STORAGE_KEY) } catch { /* best effort */ }
-          const message = next.error?.message ?? 'generation failed'
-          setJobError(t('generate.error', { message }))
+          const raw = typeof next.error?.message === 'string' && next.error.message.trim() !== ''
+            ? next.error.message.trim()
+            : t('common.unknownError')
+          // The scheduler reports a crash with an empty cause; that is a server-side fault.
+          const message = /Error executing request [\w-]+:\s*$/.test(raw) ? `${raw} ${t('job.serverFault')}` : raw
+          setJobError(t('job.failed', { message }))
         }
         if (next.status === 'unknown') {
           try { window.localStorage.removeItem(JOB_STORAGE_KEY) } catch { /* best effort */ }
@@ -998,6 +1010,11 @@ window.__ModuleLoader__.load({
               type: 'button', className: 'wv-btn sm ghost',
               onClick: () => { setSettingsOpen(current => !current); if (state === null) void refreshState() },
             }, settingsOpen === true ? t('settings.hide') : t('settings.show')))),
+        state !== null && state.version !== CLIENT_VERSION
+          ? h('p', { className: 'wv-error', role: 'alert' }, t('common.hostOutdated', {
+            host: state.version ?? '≤1.3.0', client: CLIENT_VERSION,
+          }))
+          : null,
         stateError !== null
           ? h('p', { className: 'wv-error' }, t('common.error', { message: stateError || t('common.unknownError') }))
           : null,
@@ -1253,7 +1270,7 @@ window.__ModuleLoader__.load({
                     : null),
                 jobNotice !== null ? h('p', { className: 'wv-hint' }, jobNotice) : null,
                 jobError !== null && jobError !== '' ? h('p', { className: 'wv-error', role: 'alert' }, jobError || t('common.unknownError')) : null,
-                job?.saveError !== undefined && job?.saveError !== null
+                job?.status === 'completed' && job?.saveError !== undefined && job?.saveError !== null
                   ? h('p', { className: 'wv-error' }, t('job.saveError', { message: String(job.saveError) }))
                   : null,
                 jobVideo !== undefined && jobVideo !== null

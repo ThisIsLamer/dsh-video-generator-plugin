@@ -90,7 +90,7 @@ const FAKE_PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
 const FAKE_MP4 = Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32, 1, 2, 3, 4, 5, 6, 7, 8])
 let pollCount = 0
 let createCount = 0
-const JOB_IDS = new Set(['job-abc_123', 'job-def_456'])
+const JOB_IDS = new Set(['job-abc_123', 'job-def_456', 'job-bad_789'])
 let lastCreateForm = null
 
 const upstream = createServer(async (request, response) => {
@@ -123,10 +123,14 @@ const upstream = createServer(async (request, response) => {
     assert.ok(file instanceof File, 'input_reference is a file part')
     assert.equal(Buffer.from(await file.arrayBuffer()).equals(FAKE_PNG), true, 'reference bytes intact')
     createCount += 1
-    response.end(JSON.stringify({ id: createCount === 1 ? 'job-abc_123' : 'job-def_456', object: 'video', status: 'queued', progress: 0 }))
+    response.end(JSON.stringify({ id: createCount === 1 ? 'job-abc_123' : createCount === 2 ? 'job-def_456' : 'job-bad_789', object: 'video', status: 'queued', progress: 0 }))
     return
   }
   const jobId = url.pathname.startsWith('/videos/') ? url.pathname.slice('/videos/'.length).replace(/\/content$/, '') : null
+  if (request.method === 'GET' && jobId === 'job-bad_789') {
+    response.end(JSON.stringify({ id: jobId, status: 'failed', progress: 0, error: { message: 'Model generation failed. Error from scheduler: Error executing request 6955700d: ' } }))
+    return
+  }
   if (request.method === 'GET' && jobId !== null && JOB_IDS.has(jobId) && !url.pathname.endsWith('/content')) {
     pollCount += 1
     response.end(JSON.stringify(pollCount >= 2
@@ -196,6 +200,11 @@ response = await callRoute('state')
 data = await response.json()
 assert.equal(data.modelInfo.id, 'wan2.2-i2v')
 assert.equal(data.modelInfo.taskType, 'video_generation')
+const { readFileSync: readPkg } = await import('node:fs')
+const packageVersion = JSON.parse(readPkg(new URL('../package.json', import.meta.url), 'utf8')).version
+assert.equal(data.version, packageVersion, 'state reports the running host version')
+const clientSource = readPkg(new URL('../client.js', import.meta.url), 'utf8')
+assert.ok(clientSource.includes(`const CLIENT_VERSION = '${packageVersion}'`), 'client version constant matches package.json')
 console.log('✔ state selects the wan model from the list')
 
 // 3. validation failures surface as JSON errors.
@@ -270,6 +279,20 @@ data = await response.json()
 assert.equal(data.job.status, 'completed')
 assert.ok(data.saved.refFile.endsWith('.ref.png'), 'inline reference saved')
 console.log('✔ inline data-URI reference saved beside video')
+
+// 5b. A failed generation is a job failure, never a "generated but not saved" save error.
+response = await callRoute('generate', { method: 'POST', body: JSON.stringify({ prompt: 'scheduler crash', referenceUrl: `data:image/png;base64,${FAKE_PNG.toString('base64')}` }) })
+data = await response.json()
+assert.equal(data.job.id, 'job-bad_789')
+response = await callRoute('job?id=job-bad_789')
+data = await response.json()
+assert.equal(data.job.status, 'failed')
+assert.equal(data.saveError, undefined, 'failed job carries no save error')
+assert.equal(data.saved, undefined)
+response = await callRoute('state')
+data = await response.json()
+assert.notEqual(data.activeJobId, 'job-bad_789', 'failed job is not reported as active')
+console.log('✔ failed generation is not reported as a save error')
 
 // 6. library + file serving.
 response = await callRoute('library')
