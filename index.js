@@ -377,8 +377,8 @@ function badRequest(message) {
 }
 
 function messageOf(error) {
-  if (error instanceof UpstreamError) return error.message
-  return error instanceof Error ? error.message : String(error)
+  const text = error instanceof Error ? error.message : String(error)
+  return typeof text === 'string' && text.trim() !== '' ? text : 'unknown error'
 }
 
 async function readJson(request) {
@@ -422,11 +422,17 @@ async function upstreamJson(ctx, settings, path, init) {
     data = undefined
   }
   if (!response.ok) {
-    const message = typeof data?.detail === 'string'
-      ? data.detail
-      : typeof data?.error?.message === 'string'
-        ? data.error.message
-        : typeof data?.message === 'string' ? data.message : `upstream answered HTTP ${response.status}`
+    // FastAPI validation errors carry structured details; surface them instead of
+    // collapsing to a bare status line, and never produce an empty message.
+    const parts = [
+      typeof data?.detail === 'string' ? data.detail : undefined,
+      typeof data?.error?.message === 'string' ? data.error.message : undefined,
+      typeof data?.message === 'string' ? data.message : undefined,
+      data?.detail !== undefined && typeof data?.detail !== 'string'
+        ? JSON.stringify(data.detail).slice(0, 300)
+        : undefined,
+    ].filter(part => typeof part === 'string' && part.trim() !== '')
+    const message = parts[0] ?? `upstream answered HTTP ${response.status}`
     throw new UpstreamError(response.status === 401 || response.status === 403 ? response.status : 502, message)
   }
   return data

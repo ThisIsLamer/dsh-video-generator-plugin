@@ -128,6 +128,7 @@ window.__ModuleLoader__.load({
       'library.seconds': '{seconds}s',
       'common.error': 'Something went wrong: {message}',
       'common.retry': 'Retry',
+      'common.unknownError': 'Unknown error',
       'common.loading': 'Loading…',
       'common.close': 'Close',
     }
@@ -236,6 +237,7 @@ window.__ModuleLoader__.load({
       'library.seconds': '{seconds} с',
       'common.error': 'Что-то пошло не так: {message}',
       'common.retry': 'Повторить',
+      'common.unknownError': 'Неизвестная ошибка',
       'common.loading': 'Загрузка…',
       'common.close': 'Закрыть',
     }
@@ -333,7 +335,10 @@ window.__ModuleLoader__.load({
         data = {}
       }
       if (!response.ok) {
-        throw new Error(data?.error?.message ?? `HTTP ${response.status}`)
+        const message = typeof data?.error?.message === 'string' && data.error.message.trim() !== ''
+          ? data.error.message
+          : `HTTP ${response.status}`
+        throw new Error(message)
       }
       return data
     }
@@ -427,8 +432,6 @@ window.__ModuleLoader__.load({
       return { value: reference.value, name: typeof reference.name === 'string' ? reference.name : '' }
     }
 
-    const initialDraft = readDraft()
-
     // --------------------------------------------------------------- page ----
 
     const DURATIONS = [
@@ -441,6 +444,9 @@ window.__ModuleLoader__.load({
 
     function WanVideoPage(props) {
       const t = typeof props.t === 'function' ? props.t : (key => key)
+      // Read the stored draft at every mount, so returning to the panel restores
+      // the latest values rather than the ones from the bundle's first load.
+      const [initialDraft] = useState(() => readDraft())
 
       // ---- host state ----
       const [state, setState] = useState(null)
@@ -612,7 +618,7 @@ window.__ModuleLoader__.load({
             const data = await api(`job?id=${encodeURIComponent(activeJobId)}`)
             if (!cancelled) ingestJobData(data)
           } catch (error) {
-            if (!cancelled) setJobError(error instanceof Error ? error.message : String(error))
+            if (!cancelled) setJobError((error instanceof Error ? error.message : String(error)) || t('common.unknownError'))
           }
         }
         void poll()
@@ -671,7 +677,7 @@ window.__ModuleLoader__.load({
           // Remember the chosen route for the next visit.
           void api('settings', { method: 'POST', body: JSON.stringify({ improveProvider: provider, improveModel: model }) }).catch(() => undefined)
         } catch (error) {
-          setFormError(t('generate.improveError', { message: error instanceof Error ? error.message : String(error) }))
+          setFormError(t('generate.improveError', { message: (error instanceof Error ? error.message : String(error)) || t('common.unknownError') }))
         } finally {
           setImproving(false)
         }
@@ -775,7 +781,7 @@ window.__ModuleLoader__.load({
           setJobStartedAt(Date.now())
           try { window.localStorage.setItem(JOB_STORAGE_KEY, data.job.id) } catch { /* best effort */ }
         } catch (error) {
-          setFormError(t('generate.error', { message: error instanceof Error ? error.message : String(error) }))
+          setFormError(t('generate.error', { message: (error instanceof Error ? error.message : String(error)) || t('common.unknownError') }))
         } finally {
           setGenerating(false)
         }
@@ -870,7 +876,7 @@ window.__ModuleLoader__.load({
               onClick: () => { setSettingsOpen(current => !current); if (state === null) void refreshState() },
             }, settingsOpen === true ? t('settings.hide') : t('settings.show')))),
         stateError !== null
-          ? h('p', { className: 'wv-error' }, t('common.error', { message: stateError }))
+          ? h('p', { className: 'wv-error' }, t('common.error', { message: stateError || t('common.unknownError') }))
           : null,
         h('main', { className: 'wv-body' },
 
@@ -1087,7 +1093,7 @@ window.__ModuleLoader__.load({
                   placeholder: '{ "lora": { "name": "…" } }',
                   value: extraText, onChange: e => setExtraText(e.target.value),
                 }))),
-            formError !== null ? h('p', { className: 'wv-error', role: 'alert' }, formError) : null,
+            formError !== null && formError !== '' ? h('p', { className: 'wv-error', role: 'alert' }, formError) : null,
             formNotice !== null ? h('p', { className: 'wv-notice' }, formNotice) : null,
             h('div', { className: 'wv-row' },
               h('button', {
@@ -1117,7 +1123,7 @@ window.__ModuleLoader__.load({
                       h('button', { type: 'button', className: 'wv-btn sm ghost wv-rowRight', onClick: onCancelJob }, t('job.cancel')))
                     : null),
                 jobNotice !== null ? h('p', { className: 'wv-hint' }, jobNotice) : null,
-                jobError !== null ? h('p', { className: 'wv-error', role: 'alert' }, jobError) : null,
+                jobError !== null && jobError !== '' ? h('p', { className: 'wv-error', role: 'alert' }, jobError || t('common.unknownError')) : null,
                 job?.saveError !== undefined && job?.saveError !== null
                   ? h('p', { className: 'wv-error' }, t('job.saveError', { message: String(job.saveError) }))
                   : null,
