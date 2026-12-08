@@ -68,7 +68,7 @@ window.__ModuleLoader__.load({
       'generate.resetConfirm': 'Click again to reset',
       'generate.resetDone': 'Form cleared',
       'generate.reference': 'Reference image (image to video)',
-      'generate.referenceHint': 'Optional first frame for image-to-video; without it the endpoint generates text-to-video. Aspect ratio carries into the video',
+      'generate.referenceHint': 'Required first frame — this endpoint only generates image-to-video. Aspect ratio carries into the video',
       'generate.referenceUpload': 'Choose image',
       'generate.referenceUrl': '…or paste an image URL',
       'generate.referenceUrlPlaceholder': 'https://example.com/image.jpg',
@@ -178,7 +178,7 @@ window.__ModuleLoader__.load({
       'generate.resetConfirm': 'Нажмите ещё раз для сброса',
       'generate.resetDone': 'Форма очищена',
       'generate.reference': 'Картинка-референс (image to video)',
-      'generate.referenceHint': 'Необязательный стартовый кадр (image-to-video); без него эндпоинт сгенерирует по описанию. Аспект картинки переносится в видео',
+      'generate.referenceHint': 'Обязательный стартовый кадр — эндпоинт генерирует только image-to-video. Аспект картинки переносится в видео',
       'generate.referenceUpload': 'Выбрать картинку',
       'generate.referenceUrl': '…или вставьте ссылку на картинку',
       'generate.referenceUrlPlaceholder': 'https://example.com/image.jpg',
@@ -750,6 +750,10 @@ window.__ModuleLoader__.load({
 
       const onGenerate = async () => {
         if (prompt.trim() === '' || generating) return
+        if (reference === null) {
+          setFormError(t('generate.referenceRequired'))
+          return
+        }
         let extra
         try {
           extra = parseExtra()
@@ -1105,7 +1109,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'wv-row' },
               h('button', {
                 type: 'button', className: 'wv-btn primary',
-                disabled: generating || improving || prompt.trim() === '',
+                disabled: generating || improving || prompt.trim() === '' || reference === null,
                 onClick: onGenerate,
               }, generating === true ? t('generate.generating') : t('generate.submit')),
               h('button', {

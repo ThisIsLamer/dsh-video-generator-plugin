@@ -18,12 +18,10 @@ served through the OpenAI Videos API (`POST /videos` → `GET /videos/{id}` →
 
 ## What the panel does
 
-- **Text to video and image to video.** Generate from the prompt alone, or
-  attach the first frame by uploading a file (or drag-and-drop) or pasting an
-  image URL — URL images are downloaded once on the host, so the image host
-  needs no CORS. With a reference the aspect ratio carries into the video; an
-  endpoint that only implements I2V reports its own error for image-less
-  requests, which the panel surfaces as-is. The gateway's
+- **Image to video.** Attach the first frame — required, because the served
+  Wan pipeline only implements I2V — by uploading a file (or drag-and-drop) or
+  pasting an image URL; URL images are downloaded once on the host, so the
+  image host needs no CORS. The image's aspect ratio carries into the video. The gateway's
   model list is read from `/models` and the served model is shown in the header.
 - **Improve prompt.** One button rewrites the draft through any model
   configured in this Harness; the model is picked from the live model catalog,

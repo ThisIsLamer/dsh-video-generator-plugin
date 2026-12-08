@@ -14,10 +14,10 @@ for example a Wan 2.2 I2V model served by SGLang behind a LiteLLM gateway.
 
 - **Sidebar panel in the Harness style** — themed with the host's design tokens,
   light and dark, localized (English / Russian).
-- **Text-to-video and image-to-video** — generate from the prompt alone, or attach
-  the first frame by file upload, drag-and-drop, or image URL (URLs are downloaded
-  once on the host, so no CORS is needed); the image's aspect ratio carries into
-  the video.
+- **Image-to-video** — attach the required first frame by file upload, drag-and-drop,
+  or image URL (URLs are downloaded once on the host, so no CORS is needed); the
+  image's aspect ratio carries into the video. The served pipeline implements I2V
+  only, so the panel keeps the image mandatory.
 - **Improve prompt** — one button rewrites your draft through any model configured in
   your Harness; the model is picked from the live model catalog and remembered.
   The result always comes back in **English** (translated when needed) — the video
