@@ -75,7 +75,6 @@ window.__ModuleLoader__.load({
       'generate.referenceRemove': 'Remove image',
       'generate.referenceUseUrl': 'Use URL',
       'generate.referenceBadFile': 'That file is not an image',
-      'generate.stepsMax': '40 · max quality (~10 min)',
       'generate.size': 'Size',
       'generate.sizeFast': '832×480 · fast',
       'generate.sizeQuality': '1280×720 · quality',
@@ -86,8 +85,11 @@ window.__ModuleLoader__.load({
       'generate.durationCustom': 'Custom frames',
       'generate.framesHint': '{frames} frames · 24 fps · must equal 4n+1',
       'generate.steps': 'Steps',
-      'generate.stepsFast': '4 · fast (~1 min)',
-      'generate.stepsDetailed': '8 · detailed',
+      'generate.stepsFast': '4 · distilled LoRA (recommended)',
+      'generate.stepsHint': 'The server runs a 4-step distilled LoRA: quality comes from a sharp reference image, not from more steps',
+      'generate.stepsWarning': 'Only 4 steps match the current distilled LoRA — other values cause flicker and color artifacts',
+      'generate.referenceInfo': '{width}×{height} · {size} — sent resized to the video size in high quality',
+      'generate.referenceLowQuality': 'Low-quality reference (small or heavily compressed): expect flicker and wrong colors — use a sharper, larger image',
       'generate.stepsCustom': 'Custom',
       'generate.seed': 'Seed',
       'generate.seedPlaceholder': 'random',
@@ -125,6 +127,10 @@ window.__ModuleLoader__.load({
       'library.refresh': 'Refresh',
       'library.missing': 'File is missing on disk',
       'library.download': 'Download',
+      'library.delete': 'Delete',
+      'library.deleteConfirm': 'Click again to delete',
+      'library.deleting': 'Deleting…',
+      'library.deleteError': 'Could not delete the video: {message}',
       'library.frames': '{frames} frames',
       'library.seconds': '{seconds}s',
       'common.error': 'Something went wrong: {message}',
@@ -185,7 +191,6 @@ window.__ModuleLoader__.load({
       'generate.referenceRemove': 'Убрать картинку',
       'generate.referenceUseUrl': 'Использовать ссылку',
       'generate.referenceBadFile': 'Этот файл не картинка',
-      'generate.stepsMax': '40 · максимум качества (~10 мин)',
       'generate.size': 'Размер',
       'generate.sizeFast': '832×480 · быстро',
       'generate.sizeQuality': '1280×720 · качество',
@@ -196,8 +201,11 @@ window.__ModuleLoader__.load({
       'generate.durationCustom': 'Своё число кадров',
       'generate.framesHint': '{frames} кадров · 24 fps · должно быть 4n+1',
       'generate.steps': 'Шаги',
-      'generate.stepsFast': '4 · быстро (~1 мин)',
-      'generate.stepsDetailed': '8 · детальнее',
+      'generate.stepsFast': '4 · дистилл-LoRA (рекомендуется)',
+      'generate.stepsHint': 'На сервере 4-шаговая дистилл-LoRA: качество даёт чёткая картинка-референс, а не больше шагов',
+      'generate.stepsWarning': 'С текущей дистилл-LoRA подходят только 4 шага — другие значения дают мерцание и артефакты цвета',
+      'generate.referenceInfo': '{width}×{height} · {size} — отправляется в размере видео в высоком качестве',
+      'generate.referenceLowQuality': 'Слабый референс (маленький или сильно сжатый): будут мерцание и левые цвета — возьмите картинку чётче и крупнее',
       'generate.stepsCustom': 'Своё',
       'generate.seed': 'Seed',
       'generate.seedPlaceholder': 'случайный',
@@ -235,6 +243,10 @@ window.__ModuleLoader__.load({
       'library.refresh': 'Обновить',
       'library.missing': 'Файл отсутствует на диске',
       'library.download': 'Скачать',
+      'library.delete': 'Удалить',
+      'library.deleteConfirm': 'Нажмите ещё раз для удаления',
+      'library.deleting': 'Удаляю…',
+      'library.deleteError': 'Не удалось удалить видео: {message}',
       'library.frames': '{frames} кадров',
       'library.seconds': '{seconds} с',
       'common.error': 'Что-то пошло не так: {message}',
@@ -276,12 +288,15 @@ window.__ModuleLoader__.load({
 .wv-btn.primary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}
 @media(hover:hover){.wv-btn.primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}.wv-btn.ghost:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
 .wv-btn.ghost:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active)}
+.wv-btn.danger{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
+@media(hover:hover){.wv-btn.ghost.wv-libDelete:hover:not(:disabled){color:var(--dsw-alias-state-error-primary)}}
 .wv-btn.outline{box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-border-l3)}
 @media(hover:hover){.wv-btn.outline:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
 .wv-btn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:1px}
 .wv-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .wv-rowRight{margin-left:auto}
 .wv-error{margin:0;padding:8px 12px;border-radius:var(--dsw-radius-md);font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary);background:transparent;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}
+.wv-warn{font-size:12px;line-height:18px;color:var(--dsw-alias-state-warn-label,var(--dsw-alias-label-primary))}
 .wv-notice{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-success-primary)}
 .wv-pill{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border:none;border-radius:999px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2)}
 .wv-pill.inProgress{color:var(--dsw-alias-state-business-primary)}
@@ -410,6 +425,67 @@ window.__ModuleLoader__.load({
       }, h('span', { className: 'wv-switchThumb' }))
     }
 
+    // --------------------------------------------------------- reference ----
+
+    /** Below this many bytes per pixel a lossy source is treated as heavily compressed. */
+    const LOW_QUALITY_BYTES_PER_PIXEL = 0.15
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const image = new Image()
+        image.onload = () => resolve(image)
+        image.onerror = () => reject(new Error('cannot decode the reference image'))
+        image.src = src
+      })
+    }
+
+    /** Byte size of a data URI's payload. */
+    function dataUriBytes(value) {
+      const comma = value.indexOf(',')
+      return comma < 0 ? 0 : Math.floor((value.length - comma - 1) * 3 / 4)
+    }
+
+    /** Dimensions and a quality verdict for one reference, relative to the requested video size. */
+    async function inspectReference(value, size) {
+      if (!value.startsWith('data:image/')) return null
+      const image = await loadImage(value)
+      const width = image.naturalWidth, height = image.naturalHeight
+      const bytes = dataUriBytes(value)
+      const lossless = /^data:image\/png/i.test(value)
+      const [targetWidth, targetHeight] = size.split('x').map(Number)
+      const compressed = !lossless && bytes / (width * height) < LOW_QUALITY_BYTES_PER_PIXEL
+      const small = Math.max(width, height) < 0.75 * Math.max(targetWidth, targetHeight)
+      return { width, height, bytes, lowQuality: compressed || small }
+    }
+
+    /**
+     * Re-encode an uploaded reference for the requested video size: fit inside
+     * the frame keeping its aspect ratio, high-quality resampling, and a
+     * high-quality format (PNG for lossless sources, JPEG q=0.95 otherwise), so
+     * the model never receives a tiny or heavily compressed first frame.
+     */
+    async function prepareReference(value, size) {
+      if (!value.startsWith('data:image/')) return value
+      const image = await loadImage(value)
+      const [targetWidth, targetHeight] = size.split('x').map(Number)
+      const scale = Math.min(targetWidth / image.naturalWidth, targetHeight / image.naturalHeight)
+      const width = Math.max(16, Math.round(image.naturalWidth * scale))
+      const height = Math.max(16, Math.round(image.naturalHeight * scale))
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const context = canvas.getContext('2d')
+      context.imageSmoothingEnabled = true
+      context.imageSmoothingQuality = 'high'
+      const png = /^data:image\/png/i.test(value)
+      if (!png) {
+        context.fillStyle = '#ffffff'
+        context.fillRect(0, 0, width, height)
+      }
+      context.drawImage(image, 0, 0, width, height)
+      return png ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.95)
+    }
+
     // ------------------------------------------------------------- draft ----
 
     /** localStorage key holding the generate form between visits. */
@@ -454,6 +530,9 @@ window.__ModuleLoader__.load({
       const [state, setState] = useState(null)
       const [stateError, setStateError] = useState(null)
       const [library, setLibrary] = useState(null)
+      const [deleteArmed, setDeleteArmed] = useState(null)
+      const [deleting, setDeleting] = useState(null)
+      const [libraryError, setLibraryError] = useState(null)
 
       // ---- model catalog ----
       const [modelGroups, setModelGroups] = useState(null)
@@ -479,7 +558,7 @@ window.__ModuleLoader__.load({
       const [customHeight, setCustomHeight] = useState(typeof initialDraft.customHeight === 'string' ? initialDraft.customHeight : '480')
       const [durationFrames, setDurationFrames] = useState(Number.isInteger(initialDraft.durationFrames) ? initialDraft.durationFrames : 97)
       const [customFrames, setCustomFrames] = useState(typeof initialDraft.customFrames === 'string' ? initialDraft.customFrames : '97')
-      const [stepsMode, setStepsMode] = useState(Number.isInteger(initialDraft.stepsMode) ? initialDraft.stepsMode : 4)
+      const [stepsMode, setStepsMode] = useState(initialDraft.stepsMode === 0 ? 0 : 4)
       const [customSteps, setCustomSteps] = useState(typeof initialDraft.customSteps === 'string' ? initialDraft.customSteps : '4')
       const [x264Preset, setX264Preset] = useState(typeof initialDraft.x264Preset === 'string' ? initialDraft.x264Preset : 'fast')
       const [outputQuality, setOutputQuality] = useState(typeof initialDraft.outputQuality === 'string' ? initialDraft.outputQuality : 'default')
@@ -501,6 +580,7 @@ window.__ModuleLoader__.load({
       const [improving, setImproving] = useState(false)
       const [improvingNegative, setImprovingNegative] = useState(false)
       const [resetArmed, setResetArmed] = useState(false)
+      const [referenceInfo, setReferenceInfo] = useState(null)
       const [formError, setFormError] = useState(null)
       const [formNotice, setFormNotice] = useState(null)
       const [settingsOpen, setSettingsOpen] = useState(false)
@@ -630,6 +710,16 @@ window.__ModuleLoader__.load({
 
       // ---- actions ----
 
+      // Measure the attached reference against the requested size.
+      useEffect(() => {
+        let cancelled = false
+        if (reference === null) { setReferenceInfo(null); return }
+        void inspectReference(reference.value, effectiveSize())
+          .then(info => { if (!cancelled) setReferenceInfo(info) })
+          .catch(() => { if (!cancelled) setReferenceInfo(null) })
+        return () => { cancelled = true }
+      }, [reference, sizeMode, customWidth, customHeight]) // eslint-disable-line react-hooks/exhaustive-deps
+
       // Persist the form between panel switches, page reloads, and browser restarts.
       useEffect(() => {
         const payload = {
@@ -641,6 +731,28 @@ window.__ModuleLoader__.load({
         }
         try { window.localStorage.setItem(DRAFT_KEY, JSON.stringify(payload)) } catch { /* over quota: skip */ }
       }, [prompt, negativePrompt, seedText, reference, referenceUrlDraft, sizeMode, customWidth, customHeight, durationFrames, customFrames, stepsMode, customSteps, x264Preset, outputQuality, upscale, upscaleScale, extraText, advancedOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+
+      /** Remove one video from the library; the first click only arms the card. */
+      const onDeleteEntry = async (file) => {
+        if (deleting !== null) return
+        if (deleteArmed !== file) {
+          setDeleteArmed(file)
+          setTimeout(() => { setDeleteArmed(current => (current === file ? null : current)) }, 3000)
+          return
+        }
+        setDeleteArmed(null)
+        setDeleting(file)
+        setLibraryError(null)
+        try {
+          const data = await api('library/delete', { method: 'POST', body: JSON.stringify({ file }) })
+          setLibrary(data.entries ?? [])
+          setJob(current => (current?.saved?.file === file ? { ...current, saved: undefined } : current))
+        } catch (error) {
+          setLibraryError(t('library.deleteError', { message: (error instanceof Error ? error.message : String(error)) || t('common.unknownError') }))
+        } finally {
+          setDeleting(null)
+        }
+      }
 
       /** Clear every field and the stored draft; the first click only arms. */
       const onReset = () => {
@@ -775,7 +887,7 @@ window.__ModuleLoader__.load({
             steps: effectiveSteps(),
             ...(negativePrompt.trim() === '' ? {} : { negativePrompt: negativePrompt.trim() }),
             ...(seed === undefined ? {} : { seed }),
-            ...(reference !== null ? { referenceUrl: reference.value } : {}),
+            ...(reference !== null ? { referenceUrl: await prepareReference(reference.value, effectiveSize()) } : {}),
             ...(referenceUrlDraft.trim() !== '' && reference === null ? { referenceUrl: referenceUrlDraft.trim() } : {}),
             x264Preset,
             outputQuality,
@@ -977,6 +1089,14 @@ window.__ModuleLoader__.load({
                   h('img', { src: reference.value, alt: reference.name }),
                   h('div', { className: 'wv-field' },
                     h('span', { className: 'wv-hint' }, reference.name),
+                    referenceInfo !== null
+                      ? h('span', { className: 'wv-hint' }, t('generate.referenceInfo', {
+                        width: String(referenceInfo.width), height: String(referenceInfo.height), size: formatBytes(referenceInfo.bytes),
+                      }))
+                      : null,
+                    referenceInfo?.lowQuality === true
+                      ? h('span', { className: 'wv-warn' }, t('generate.referenceLowQuality'))
+                      : null,
                     h('div', { className: 'wv-row' },
                       h('button', { type: 'button', className: 'wv-btn sm ghost', onClick: () => setReference(null) }, t('generate.referenceRemove')))))
                 : h('div', {
@@ -1041,13 +1161,11 @@ window.__ModuleLoader__.load({
                     value: customFrames, onChange: e => setCustomFrames(e.target.value),
                   })
                   : null),
-              h(Field, { label: t('generate.steps') },
+              h(Field, { label: t('generate.steps'), hint: stepsMode === 0 && effectiveSteps() !== 4 ? t('generate.stepsWarning') : t('generate.stepsHint') },
                 h('select', {
                   className: 'wv-select', value: String(stepsMode), onChange: e => setStepsMode(Number(e.target.value)),
                 },
                   h('option', { value: '4' }, t('generate.stepsFast')),
-                  h('option', { value: '8' }, t('generate.stepsDetailed')),
-                  h('option', { value: '40' }, t('generate.stepsMax')),
                   h('option', { value: '0' }, t('generate.stepsCustom'))),
                 stepsMode === 0
                   ? h('input', {
@@ -1157,6 +1275,7 @@ window.__ModuleLoader__.load({
                 h('h2', { className: 'wv-cardTitle' }, t('library.title')),
                 h('p', { className: 'wv-cardHint' }, t('library.subtitle'))),
               h('button', { type: 'button', className: 'wv-btn sm ghost', onClick: () => { void refreshLibrary() } }, t('library.refresh'))),
+            libraryError !== null ? h('p', { className: 'wv-error', role: 'alert' }, libraryError) : null,
             library === null
               ? h('p', { className: 'wv-cardHint' }, t('common.loading'))
               : library.length === 0
@@ -1177,8 +1296,19 @@ window.__ModuleLoader__.load({
                       entry.numFrames !== null && entry.numFrames !== undefined ? h('span', null, t('library.frames', { frames: String(entry.numFrames) })) : null,
                       entry.size !== '' && entry.size !== undefined ? h('span', null, entry.size) : null,
                       entry.steps !== null && entry.steps !== undefined ? h('span', null, `${entry.steps} steps`) : null),
-                    entry.present === false ? null : h('div', { className: 'wv-row' },
-                      h('a', { className: 'wv-btn sm outline', href: fileUrl(entry.file, true), download: entry.file }, t('library.download')))))))))
+                    h('div', { className: 'wv-row' },
+                      entry.present === false
+                        ? null
+                        : h('a', { className: 'wv-btn sm outline', href: fileUrl(entry.file, true), download: entry.file }, t('library.download')),
+                      h('button', {
+                        type: 'button',
+                        className: `wv-btn sm ${deleteArmed === entry.file ? 'danger' : 'ghost'} wv-rowRight`,
+                        disabled: deleting !== null,
+                        'aria-label': t('library.delete'),
+                        onClick: () => { void onDeleteEntry(entry.file) },
+                      }, deleting === entry.file
+                        ? t('library.deleting')
+                        : deleteArmed === entry.file ? t('library.deleteConfirm') : t('library.delete')))))))))
     }
 
     // -------------------------------------------------------------- apply ----

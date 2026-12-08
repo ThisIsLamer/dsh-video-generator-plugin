@@ -16,7 +16,7 @@
  */
 
 import { createReadStream } from 'node:fs'
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -173,7 +173,7 @@ export function apply(ctx, config = {}) {
         const entry = tracked.get(id)
         if (job?.status === 'completed' && entry !== undefined && entry.saved === undefined && entry.error === undefined) {
           try {
-            entry.saved = await saveJobVideo(ctx, settings, id, entry)
+            await ensureSaved(ctx, settings, id, entry)
           } catch (error) {
             entry.error = messageOf(error)
           }
@@ -208,13 +208,24 @@ export function apply(ctx, config = {}) {
           tracked.set(id, entry)
         }
         if (entry.error !== undefined) throw badRequest(`earlier save attempt failed: ${entry.error}`)
-        if (entry.saved === undefined) entry.saved = await saveJobVideo(ctx, settings, id, entry)
+        await ensureSaved(ctx, settings, id, entry)
         return json({ entry: entry.saved })
       }),
     },
     {
       path: `${ROUTE}/library`, methods: ['GET'], requestBody: 'buffered',
       fetch: guarded(async () => json({ entries: await listLibrary(ctx, settings) })),
+    },
+    {
+      path: `${ROUTE}/library/delete`, methods: ['POST'], requestBody: 'buffered',
+      fetch: guarded(async (request) => {
+        const body = await readJson(request)
+        const file = typeof body.file === 'string' ? body.file : ''
+        if (!LIBRARY_FILE.test(file) || file.includes('..')) throw badRequest('invalid file name')
+        const removed = await deleteLibraryEntry(settings, file)
+        if (removed === undefined) return fail(404, 'video not found in the library')
+        return json({ deleted: true, entries: await listLibrary(ctx, settings) })
+      }),
     },
     {
       path: `${ROUTE}/file`, methods: ['GET', 'HEAD'], requestBody: 'buffered',
@@ -513,6 +524,7 @@ async function buildUpstreamRequest(ctx, settings, body, prompt) {
     size,
     num_frames: numFrames,
     num_inference_steps: steps,
+    guidance_scale: 1,
     ...(negative === '' ? {} : { negative_prompt: negative }),
     ...(seed === undefined ? {} : { seed }),
     ...(upscale ? { enable_upscaling: true, upscaling_scale: upscaleScale } : {}),
@@ -528,6 +540,8 @@ async function buildUpstreamRequest(ctx, settings, body, prompt) {
   form.set('size', size)
   form.set('num_frames', String(numFrames))
   form.set('num_inference_steps', String(steps))
+  // The 4-step distilled LoRA is trained without classifier-free guidance.
+  form.set('guidance_scale', '1.0')
   if (negative !== '') form.set('negative_prompt', negative)
   if (seed !== undefined) form.set('seed', String(seed))
   if (upscale) {
@@ -576,7 +590,7 @@ async function pollTrackedJobs(ctx, settings, tracked) {
     }
     if (job?.status === 'completed') {
       try {
-        entry.saved = await saveJobVideo(ctx, settings, id, entry)
+        await ensureSaved(ctx, settings, id, entry)
       } catch (error) {
         entry.error = messageOf(error)
       }
@@ -636,6 +650,17 @@ async function ensureSaveDir(settings) {
 }
 
 /** Download one completed job and store it in the save directory. */
+/** Save a completed job once; concurrent callers share the same in-flight save. */
+function ensureSaved(ctx, settings, jobId, entry) {
+  if (entry.saved !== undefined) return Promise.resolve(entry.saved)
+  if (entry.saving === undefined) {
+    entry.saving = saveJobVideo(ctx, settings, jobId, entry)
+      .then(record => { entry.saved = record; return record })
+      .finally(() => { entry.saving = undefined })
+  }
+  return entry.saving
+}
+
 async function saveJobVideo(ctx, settings, jobId, entry) {
   const dir = await ensureSaveDir(settings)
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
@@ -675,6 +700,7 @@ async function saveJobVideo(ctx, settings, jobId, entry) {
     numFrames: typeof entry.request?.num_frames === 'number' ? entry.request.num_frames : null,
     steps: typeof entry.request?.num_inference_steps === 'number' ? entry.request.num_inference_steps : null,
     ...(typeof entry.request?.seed === 'number' ? { seed: entry.request.seed } : {}),
+    ...(typeof entry.request?.negative_prompt === 'string' ? { negativePrompt: entry.request.negative_prompt } : {}),
     createdAt: new Date().toISOString(),
     bytes: bytes.byteLength,
   }
@@ -683,6 +709,31 @@ async function saveJobVideo(ctx, settings, jobId, entry) {
     return { ...index, entries: [record, ...index.entries] }
   })
   return record
+}
+
+/** Library file names never contain path separators, so they stay inside the save directory. */
+const LIBRARY_FILE = /^[\w][\w.-]{0,127}$/
+
+/**
+ * Remove one video from the library: its index record, the MP4, and the saved
+ * reference image. Files not named by the record are never touched.
+ * @returns the removed record, or undefined when the library has no such video.
+ */
+async function deleteLibraryEntry(settings, file) {
+  const dir = resolve(expandHome(settings.saveDir))
+  let removed
+  await updateIndex(dir, index => {
+    removed = index.entries.find(entry => entry?.file === file)
+    if (removed === undefined) return index
+    return { ...index, entries: index.entries.filter(entry => entry !== removed) }
+  })
+  if (removed === undefined) return undefined
+  for (const name of [removed.file, removed.refFile]) {
+    if (typeof name === 'string' && LIBRARY_FILE.test(name) && !name.includes('..')) {
+      await rm(join(dir, name), { force: true })
+    }
+  }
+  return removed
 }
 
 async function listLibrary(ctx, settings) {

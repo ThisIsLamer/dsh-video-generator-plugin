@@ -27,8 +27,9 @@ for example a Wan 2.2 I2V model served by SGLang behind a LiteLLM gateway.
 - **Every generation parameter the endpoint understands**:
   - size: `832x480` (fast) / `1280x720` (quality) presets or custom `W×H`
   - duration: 4 s / 5 s presets (97 / 121 frames at 24 fps) or a custom frame count (`4n+1`)
-  - inference steps: 4 (fast, distilled LoRA) / 8 / 40 (max quality) or custom —
-    always sent explicitly, because the raw server default pairs badly with the fast LoRA
+  - inference steps: 4 — the server's distilled LoRA is trained for exactly 4 steps, so
+    other values cause flicker and color artifacts (a custom value stays available with
+    a warning); `guidance_scale` 1.0 is sent for the distilled model
   - seed, negative prompt
   - MP4 encoding preset (`x264_preset`), output quality, ×2–×4 upscaling
   - a free-form **extra request JSON** field merged into the request as-is
@@ -40,9 +41,13 @@ for example a Wan 2.2 I2V model served by SGLang behind a LiteLLM gateway.
   survives a page reload, and the host keeps polling in the background so a finished
   video is saved even if you closed the tab. Jobs can be cancelled while queued or
   running.
+- **Reference preparation** — the first frame is re-encoded to the video size in high
+  quality (PNG for lossless sources, JPEG q=0.95 otherwise), and a small or heavily
+  compressed upload is flagged, because a poor reference is the main cause of
+  flicker and wrong colors.
 - **Local library** — every completed video downloads automatically into a folder on
   the host (default `~/.dsh/wan-videos`), together with its reference image and a JSON
-  index; the panel lists them with playback and a download action, so nothing is lost
+  index; the panel lists them with playback, download, and delete (two-click confirm) actions, so nothing is lost
   even though files on the generation server are short-lived.
 - **Secrets stay on the host** — the API key is stored in the Harness credential store
   and never reaches the browser; all panel operations travel through host-side routes.

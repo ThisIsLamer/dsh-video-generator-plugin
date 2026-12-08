@@ -293,6 +293,27 @@ response = await fileRoute.fetch(new Request(`http://host/api/wan-video/file?nam
 assert.equal(response.status, 206)
 console.log('✔ file served with range')
 
+// 6b. Deleting a library entry removes its record, video, and reference — and nothing else.
+{
+  const { readdir } = await import('node:fs/promises')
+  const libraryDir = join(HOME, 'wan-videos')
+  const before = (await (await callRoute('library')).json()).entries
+  const victim = before[0]
+  response = await callRoute('library/delete', { method: 'POST', body: JSON.stringify({ file: '../../etc/passwd' }) })
+  assert.equal(response.status, 400, 'traversal rejected')
+  response = await callRoute('library/delete', { method: 'POST', body: JSON.stringify({ file: 'missing.mp4' }) })
+  assert.equal(response.status, 404, 'unknown file is 404')
+  response = await callRoute('library/delete', { method: 'POST', body: JSON.stringify({ file: victim.file }) })
+  data = await response.json()
+  assert.equal(response.status, 200)
+  assert.equal(data.entries.length, before.length - 1)
+  const files = await readdir(libraryDir)
+  assert.equal(files.includes(victim.file), false, 'video removed')
+  if (victim.refFile !== undefined) assert.equal(files.includes(victim.refFile), false, 'reference removed')
+  for (const other of data.entries) assert.ok(files.includes(other.file), 'other videos kept')
+  console.log('✔ library delete removes one entry and its files only')
+}
+
 // 7. improve prompt through the fake llm.
 response = await callRoute('improve', {
   method: 'POST',

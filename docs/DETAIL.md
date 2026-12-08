@@ -31,9 +31,9 @@ served through the OpenAI Videos API (`POST /videos` → `GET /videos/{id}` →
 - **Every generation parameter the endpoint understands**: size (presets
   832×480 fast / 1280×720 quality, or custom width×height), duration (4 s / 5 s
   presets mapped to 97 / 121 frames at 24 fps, or a custom frame count that
-  must equal 4n+1), inference steps — always sent explicitly, because the
-  server's raw default pairs badly with its distilled LoRA (4 fast ≈ 1 min,
-  8 detailed, 40 maximum quality ≈ 10 min, or custom) — seed, negative prompt,
+  must equal 4n+1), inference steps — 4, the count the server's distilled LoRA
+  is trained for (other values flicker; a custom value stays available with a
+  warning), with `guidance_scale` 1.0 for the distilled model — seed, negative prompt,
   MP4 encoding preset, output quality, ×2–×4 upscaling, and a free-form
   **extra request JSON** field merged into the request as-is (for example a
   per-request LoRA selection). Creation travels as a multipart form with the
@@ -46,10 +46,13 @@ served through the OpenAI Videos API (`POST /videos` → `GET /videos/{id}` →
   prompt, reference image, size, duration, steps, seed, advanced options — is
   kept in browser storage, so switching panels, leaving the page, or reloading
   loses nothing; a two-click **Reset form** button clears it all.
+- **Reference preparation.** The first frame is re-encoded to the video size
+  in high quality, and small or heavily compressed uploads are flagged — a poor
+  reference is the main cause of flicker and wrong colors.
 - **Local library.** Completed videos download automatically into the save
   directory right after completion — the endpoint keeps finished files only
   briefly — together with the reference image, and the library lists them with
-  prompt, date, size, and playback, with a download action. Videos are served
+  prompt, date, size, and playback, with download and delete actions (delete asks for a second click). Videos are served
   from disk by the host, so nothing is lost.
 
 ## Notes and limits
