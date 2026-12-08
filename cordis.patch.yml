@@ -1,0 +1,4 @@
+- insert:
+    - id: wan-video
+      name: '@local/wan-video'
+      config: {}

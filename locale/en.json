@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Wan video",
+    "description": "Generate videos from a prompt or a reference image on a Wan 2.2 endpoint that speaks the OpenAI Videos API. The panel improves prompts through the models configured in this Harness, follows the asynchronous job with live progress, cancels jobs, and saves every finished video into a local folder with a browsable library.",
+    "detail": "docs/DETAIL.md"
+  }
+}
