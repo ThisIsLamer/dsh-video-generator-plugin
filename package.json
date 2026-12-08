@@ -1,6 +1,6 @@
 {
   "name": "@local/wan-video",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "type": "module",
   "description": "Wan 2.2 video generation panel for DeepSeek Harness: prompt or image to video, prompt improvement through Harness models, and a local saved-video library.",

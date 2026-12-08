@@ -63,6 +63,7 @@ window.__ModuleLoader__.load({
       'generate.improveError': 'Could not improve the prompt: {message}',
       'generate.improveEnglishHint': 'The improved prompt always comes back in English — the video model understands it best',
       'generate.improveNegative': 'Improve negative',
+      'generate.referenceRequired': 'This endpoint only generates image-to-video — attach a starting image above and try again',
       'generate.reset': 'Reset form',
       'generate.resetConfirm': 'Click again to reset',
       'generate.resetDone': 'Form cleared',
@@ -172,6 +173,7 @@ window.__ModuleLoader__.load({
       'generate.improveError': 'Не удалось улучшить описание: {message}',
       'generate.improveEnglishHint': 'Улучшенное описание всегда на английском — видео-модель понимает его лучше всего',
       'generate.improveNegative': 'Улучшить негатив',
+      'generate.referenceRequired': 'Этот эндпоинт генерирует только по картинке (image-to-video) — приложите стартовый кадр выше и попробуйте ещё раз',
       'generate.reset': 'Сбросить всё',
       'generate.resetConfirm': 'Нажмите ещё раз для сброса',
       'generate.resetDone': 'Форма очищена',
@@ -279,7 +281,7 @@ window.__ModuleLoader__.load({
 .wv-btn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:1px}
 .wv-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .wv-rowRight{margin-left:auto}
-.wv-error{margin:0;padding:8px 12px;border-radius:var(--dsw-radius-md);font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-state-error-secondary)}
+.wv-error{margin:0;padding:8px 12px;border-radius:var(--dsw-radius-md);font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary);background:transparent;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}
 .wv-notice{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-success-primary)}
 .wv-pill{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border:none;border-radius:999px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2)}
 .wv-pill.inProgress{color:var(--dsw-alias-state-business-primary)}
@@ -781,7 +783,12 @@ window.__ModuleLoader__.load({
           setJobStartedAt(Date.now())
           try { window.localStorage.setItem(JOB_STORAGE_KEY, data.job.id) } catch { /* best effort */ }
         } catch (error) {
-          setFormError(t('generate.error', { message: (error instanceof Error ? error.message : String(error)) || t('common.unknownError') }))
+          const message = (error instanceof Error ? error.message : String(error)) || t('common.unknownError')
+          // An I2V-only endpoint refuses image-less requests; say so in the panel's words.
+          const friendly = /requires an ['\u2019]?image_path['\u2019]?\s*input/i.test(message)
+            ? t('generate.referenceRequired')
+            : message
+          setFormError(t('generate.error', { message: friendly }))
         } finally {
           setGenerating(false)
         }
