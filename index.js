@@ -229,7 +229,8 @@ export function apply(ctx, config = {}) {
         const provider = typeof body.provider === 'string' ? body.provider : settings.improveProvider
         const model = typeof body.model === 'string' ? body.model : settings.improveModel
         if (!provider || !model) throw badRequest('choose a model for prompt improvement first')
-        const text = await improvePrompt(ctx, prompt, provider, model, request.signal)
+        const kind = body.kind === 'negative' ? 'negative' : 'prompt'
+        const text = await improvePrompt(ctx, prompt, provider, model, kind, request.signal)
         return json({ text })
       }),
     },
@@ -775,6 +776,20 @@ const IMPROVE_SYSTEM = [
   'no preamble, no quotes, no explanations, no remarks about language.',
 ].join(' ')
 
+/** System prompt for the negative-prompt improver. */
+const IMPROVE_NEGATIVE_SYSTEM = [
+  'You prepare the negative prompt for the Wan 2.2 text-to-video diffusion model.',
+  'A negative prompt lists what the video must NOT contain.',
+  'Rewrite the user\'s draft as ONE comma-separated line of concise English terms',
+  '(for example: blurry, low quality, distorted faces, text overlay, watermark, motion jitter).',
+  'LANGUAGE RULE — this rule is absolute and overrides everything else:',
+  'your output MUST be written in English only, always;',
+  'when the draft is written in Russian or any other language, fully translate every idea into English.',
+  'Never write Cyrillic letters or any non-English words in your output.',
+  'Keep the draft\'s intent — drop nothing it means to avoid, add nothing it did not.',
+  'Answer with the comma-separated English terms only — no preamble, no quotes, no explanations.',
+].join(' ')
+
 /** Fallback pass used only when the first answer still contains Cyrillic. */
 const TRANSLATE_SYSTEM = [
   'You are a translator.',
@@ -800,11 +815,11 @@ async function streamText(ctx, options) {
   return trimmed
 }
 
-async function improvePrompt(ctx, prompt, provider, model, signal) {
+async function improvePrompt(ctx, prompt, provider, model, kind, signal) {
   let improved = await streamText(ctx, {
     provider,
     model,
-    system: IMPROVE_SYSTEM,
+    system: kind === 'negative' ? IMPROVE_NEGATIVE_SYSTEM : IMPROVE_SYSTEM,
     messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
     temperature: 0.4,
     maxTokens: 700,

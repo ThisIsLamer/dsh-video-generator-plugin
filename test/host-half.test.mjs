@@ -54,6 +54,7 @@ const ctx = {
       assert.ok(options.provider && options.model, 'llm stream needs provider/model')
       ctx.llm.calls.push(options.system)
       const isTranslation = options.system.includes('You are a translator.')
+      const isNegative = options.system.includes('negative prompt')
       if (!isTranslation) {
         assert.match(options.system, /MUST be written in English only/, 'improve prompt must demand English output')
       }
@@ -61,7 +62,9 @@ const ctx = {
         yield { type: 'block-start', index: 0, blockType: 'text' }
         // First pass: the model ignores the rule and answers in Russian (user-reported bug).
         // Translation fallback: plain English.
-        yield { type: 'text-delta', index: 0, text: isTranslation ? 'A cinematic improved prompt.' : 'Кошка смотрит на бабочку, кинематографично' }
+        const first = isNegative ? 'размыто, низкое качество, дрожание камеры' : 'Кошка смотрит на бабочку, кинематографично'
+        const answer = isTranslation ? (ctx.llm.calls[0].includes('negative prompt') ? 'blurry, low quality, motion jitter' : 'A cinematic improved prompt.') : first
+        yield { type: 'text-delta', index: 0, text: answer }
         yield { type: 'finish', reason: { kind: 'stop' } }
       }
       return generate()
@@ -293,6 +296,19 @@ assert.equal(/[А-Яа-яЁё]/.test(data.text), false, 'final text has no Cyril
 assert.equal(ctx.llm.calls.length, 2, 'Russian first answer triggered the translation fallback')
 assert.match(ctx.llm.calls[1], /translator/, 'second call is the plain translator')
 console.log('✔ improve prompt forces English via translation fallback')
+
+// Negative-prompt improvement uses its own system prompt and the same fallback.
+ctx.llm.calls.length = 0
+response = await callRoute('improve', {
+  method: 'POST',
+  body: JSON.stringify({ prompt: 'размыто, дрожание камеры', provider: 'deepseek-official', model: 'deepseek-v4-flash', kind: 'negative' }),
+})
+data = await response.json()
+assert.equal(response.status, 200)
+assert.equal(data.text, 'blurry, low quality, motion jitter')
+assert.match(ctx.llm.calls[0], /negative prompt/, 'negative kind selects the negative system prompt')
+assert.equal(ctx.llm.calls.length, 2, 'Russian negative answer also triggers the fallback')
+console.log('✔ negative prompt improvement forces English terms')
 
 // 8. missing key produces a clear error.
 await ctx.credentials.unset('WAN_VIDEOS_API_KEY')

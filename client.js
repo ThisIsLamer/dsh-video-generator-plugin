@@ -62,6 +62,7 @@ window.__ModuleLoader__.load({
       'generate.improveModelHint': 'Chosen from the models configured in this Harness',
       'generate.improveError': 'Could not improve the prompt: {message}',
       'generate.improveEnglishHint': 'The improved prompt always comes back in English — the video model understands it best',
+      'generate.improveNegative': 'Improve negative',
       'generate.reference': 'Reference image (image to video)',
       'generate.referenceHint': 'The first frame; required — this endpoint is image-to-video. Aspect ratio carries into the video',
       'generate.referenceUpload': 'Choose image',
@@ -167,6 +168,7 @@ window.__ModuleLoader__.load({
       'generate.improveModelHint': 'Выбирается из моделей, настроенных в этом Harness',
       'generate.improveError': 'Не удалось улучшить описание: {message}',
       'generate.improveEnglishHint': 'Улучшенное описание всегда на английском — видео-модель понимает его лучше всего',
+      'generate.improveNegative': 'Улучшить негатив',
       'generate.reference': 'Картинка-референс (image to video)',
       'generate.referenceHint': 'Стартовый кадр; обязателен — эндпоинт работает как image-to-video. Аспект картинки переносится в видео',
       'generate.referenceUpload': 'Выбрать картинку',
@@ -459,6 +461,7 @@ window.__ModuleLoader__.load({
       // ---- busy flags ----
       const [generating, setGenerating] = useState(false)
       const [improving, setImproving] = useState(false)
+      const [improvingNegative, setImprovingNegative] = useState(false)
       const [formError, setFormError] = useState(null)
       const [formNotice, setFormNotice] = useState(null)
       const [settingsOpen, setSettingsOpen] = useState(false)
@@ -609,6 +612,27 @@ window.__ModuleLoader__.load({
           setFormError(t('generate.improveError', { message: error instanceof Error ? error.message : String(error) }))
         } finally {
           setImproving(false)
+        }
+      }
+
+      const onImproveNegative = async () => {
+        if (negativePrompt.trim() === '' || improvingNegative) return
+        const separator = improveChoice.indexOf(' ')
+        if (separator <= 0) { setFormError(t('generate.improveError', { message: t('generate.improveModelHint') })); return }
+        const provider = improveChoice.slice(0, separator)
+        const model = improveChoice.slice(separator + 1)
+        setImprovingNegative(true)
+        setFormError(null)
+        try {
+          const data = await api('improve', {
+            method: 'POST',
+            body: JSON.stringify({ prompt: negativePrompt, provider, model, kind: 'negative' }),
+          })
+          if (typeof data.text === 'string' && data.text !== '') setNegativePrompt(data.text)
+        } catch (error) {
+          setFormError(t('generate.improveError', { message: error instanceof Error ? error.message : String(error) }))
+        } finally {
+          setImprovingNegative(false)
         }
       }
 
@@ -967,12 +991,18 @@ window.__ModuleLoader__.load({
                     type: 'button', className: 'wv-btn sm ghost', title: t('generate.seedRandom'),
                     onClick: () => setSeedText(String(Math.floor(Math.random() * 2147483647))),
                   }, '🎲')))),
-            h(Field, { label: t('generate.negative') },
-              h('input', {
-                className: 'wv-input', type: 'text', spellCheck: false,
-                placeholder: t('generate.negativePlaceholder'),
-                value: negativePrompt, onChange: e => setNegativePrompt(e.target.value),
-              })),
+            h(Field, { label: t('generate.negative'), hint: t('generate.improveEnglishHint') },
+              h('div', { className: 'wv-row' },
+                h('input', {
+                  className: 'wv-input', type: 'text', spellCheck: false,
+                  placeholder: t('generate.negativePlaceholder'),
+                  value: negativePrompt, onChange: e => setNegativePrompt(e.target.value),
+                }),
+                h('button', {
+                  type: 'button', className: 'wv-btn sm outline',
+                  disabled: improvingNegative || negativePrompt.trim() === '',
+                  onClick: onImproveNegative,
+                }, improvingNegative === true ? t('generate.improving') : t('generate.improveNegative')))),
             h('details', { className: 'wv-details', open: advancedOpen, onToggle: e => setAdvancedOpen(e.target.open) },
               h('summary', null, t('generate.advanced')),
               h('div', { className: 'wv-grid' },
