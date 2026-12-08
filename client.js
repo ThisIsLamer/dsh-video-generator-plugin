@@ -67,14 +67,13 @@ window.__ModuleLoader__.load({
       'generate.resetConfirm': 'Click again to reset',
       'generate.resetDone': 'Form cleared',
       'generate.reference': 'Reference image (image to video)',
-      'generate.referenceHint': 'The first frame; required — this endpoint is image-to-video. Aspect ratio carries into the video',
+      'generate.referenceHint': 'Optional first frame for image-to-video; without it the endpoint generates text-to-video. Aspect ratio carries into the video',
       'generate.referenceUpload': 'Choose image',
       'generate.referenceUrl': '…or paste an image URL',
       'generate.referenceUrlPlaceholder': 'https://example.com/image.jpg',
       'generate.referenceRemove': 'Remove image',
       'generate.referenceUseUrl': 'Use URL',
       'generate.referenceBadFile': 'That file is not an image',
-      'generate.referenceRequired': 'This endpoint needs a starting image (image-to-video) — attach one above',
       'generate.stepsMax': '40 · max quality (~10 min)',
       'generate.size': 'Size',
       'generate.sizeFast': '832×480 · fast',
@@ -176,14 +175,13 @@ window.__ModuleLoader__.load({
       'generate.resetConfirm': 'Нажмите ещё раз для сброса',
       'generate.resetDone': 'Форма очищена',
       'generate.reference': 'Картинка-референс (image to video)',
-      'generate.referenceHint': 'Стартовый кадр; обязателен — эндпоинт работает как image-to-video. Аспект картинки переносится в видео',
+      'generate.referenceHint': 'Необязательный стартовый кадр (image-to-video); без него эндпоинт сгенерирует по описанию. Аспект картинки переносится в видео',
       'generate.referenceUpload': 'Выбрать картинку',
       'generate.referenceUrl': '…или вставьте ссылку на картинку',
       'generate.referenceUrlPlaceholder': 'https://example.com/image.jpg',
       'generate.referenceRemove': 'Убрать картинку',
       'generate.referenceUseUrl': 'Использовать ссылку',
       'generate.referenceBadFile': 'Этот файл не картинка',
-      'generate.referenceRequired': 'Эндпоинту нужен стартовый кадр (image-to-video) — приложите картинку выше',
       'generate.stepsMax': '40 · максимум качества (~10 мин)',
       'generate.size': 'Размер',
       'generate.sizeFast': '832×480 · быстро',
@@ -744,10 +742,6 @@ window.__ModuleLoader__.load({
 
       const onGenerate = async () => {
         if (prompt.trim() === '' || generating) return
-        if (reference === null) {
-          setFormError(t('generate.referenceRequired'))
-          return
-        }
         let extra
         try {
           extra = parseExtra()
@@ -1098,7 +1092,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'wv-row' },
               h('button', {
                 type: 'button', className: 'wv-btn primary',
-                disabled: generating || improving || prompt.trim() === '' || reference === null,
+                disabled: generating || improving || prompt.trim() === '',
                 onClick: onGenerate,
               }, generating === true ? t('generate.generating') : t('generate.submit')),
               h('button', {
