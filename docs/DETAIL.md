@@ -23,6 +23,9 @@ served through the OpenAI Videos API (`POST /videos` → `GET /videos/{id}` →
   pasting an image URL; URL images are downloaded once on the host, so the
   image host needs no CORS. The image's aspect ratio carries into the video. The gateway's
   model list is read from `/models` and the served model is shown in the header.
+- **Draft and improved fields.** The description and the negative prompt each have a draft
+  field (any language) and an improved field (English); generation sends the improved field
+  when it is not empty, otherwise the draft.
 - **Improve prompt.** One button rewrites the draft through any model
   configured in this Harness; the model is picked from the live model catalog,
   and the choice is remembered. The improved prompt always comes back in

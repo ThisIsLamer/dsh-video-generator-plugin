@@ -20,7 +20,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'wanVideo'
     /** Must equal package.json's version; the host reports its own in /state. */
-    const CLIENT_VERSION = '1.3.2'
+    const CLIENT_VERSION = '1.4.0'
     const PANEL_ID = 'wan-video'
     const JOB_STORAGE_KEY = 'wan-video:activeJob'
 
@@ -64,6 +64,12 @@ window.__ModuleLoader__.load({
       'generate.improveModelHint': 'Chosen from the models configured in this Harness',
       'generate.improveError': 'Could not improve the prompt: {message}',
       'generate.improveEnglishHint': 'The improved prompt always comes back in English — the video model understands it best',
+      'generate.promptHint': 'Write in any language — Russian is fine; the improved field below is sent when filled',
+      'generate.promptImproved': 'Improved description',
+      'generate.promptImprovedHint': 'Sent instead of the description above when not empty; the Improve button fills it',
+      'generate.promptImprovedPlaceholder': 'Filled by “Improve prompt” — you can edit it; leave empty to send the description above',
+      'generate.negativeImproved': 'Improved negative',
+      'generate.negativeImprovedPlaceholder': 'Improved negative — sent instead when not empty',
       'generate.improveNegative': 'Improve negative',
       'generate.referenceRequired': 'This endpoint only generates image-to-video — attach a starting image above and try again',
       'generate.reset': 'Reset form',
@@ -185,6 +191,12 @@ window.__ModuleLoader__.load({
       'generate.improveModelHint': 'Выбирается из моделей, настроенных в этом Harness',
       'generate.improveError': 'Не удалось улучшить описание: {message}',
       'generate.improveEnglishHint': 'Улучшенное описание всегда на английском — видео-модель понимает его лучше всего',
+      'generate.promptHint': 'Пишите на любом языке — можно по-русски; при заполненном поле ниже отправляется оно',
+      'generate.promptImproved': 'Улучшенное описание',
+      'generate.promptImprovedHint': 'Отправляется вместо обычного, когда заполнено; кнопка «Улучшить описание» заполняет его',
+      'generate.promptImprovedPlaceholder': 'Заполняется кнопкой «Улучшить описание» — можно править; пусто = отправится обычное',
+      'generate.negativeImproved': 'Улучшенный негатив',
+      'generate.negativeImprovedPlaceholder': 'Улучшенный негатив — отправляется вместо обычного, когда заполнено',
       'generate.improveNegative': 'Улучшить негатив',
       'generate.referenceRequired': 'Этот эндпоинт генерирует только по картинке (image-to-video) — приложите стартовый кадр выше и попробуйте ещё раз',
       'generate.reset': 'Сбросить всё',
@@ -564,6 +576,9 @@ window.__ModuleLoader__.load({
       // ---- form state ----
       const [prompt, setPrompt] = useState(typeof initialDraft.prompt === 'string' ? initialDraft.prompt : '')
       const [negativePrompt, setNegativePrompt] = useState(typeof initialDraft.negativePrompt === 'string' ? initialDraft.negativePrompt : '')
+      // Improved (English) versions; when non-empty they are sent instead of the drafts.
+      const [improvedPrompt, setImprovedPrompt] = useState(typeof initialDraft.improvedPrompt === 'string' ? initialDraft.improvedPrompt : '')
+      const [improvedNegative, setImprovedNegative] = useState(typeof initialDraft.improvedNegative === 'string' ? initialDraft.improvedNegative : '')
       const [seedText, setSeedText] = useState(typeof initialDraft.seedText === 'string' ? initialDraft.seedText : '')
       const [reference, setReference] = useState(storedReference(initialDraft))
       const [referenceUrlDraft, setReferenceUrlDraft] = useState(typeof initialDraft.referenceUrlDraft === 'string' ? initialDraft.referenceUrlDraft : '')
@@ -741,14 +756,14 @@ window.__ModuleLoader__.load({
       // Persist the form between panel switches, page reloads, and browser restarts.
       useEffect(() => {
         const payload = {
-          prompt, negativePrompt, seedText,
+          prompt, negativePrompt, improvedPrompt, improvedNegative, seedText,
           ...(reference !== null && reference.value.length <= REFERENCE_DRAFT_LIMIT ? { reference } : {}),
           referenceUrlDraft, sizeMode, customWidth, customHeight,
           durationFrames, customFrames, stepsMode, customSteps,
           x264Preset, outputQuality, upscale, upscaleScale, extraText, advancedOpen,
         }
         try { window.localStorage.setItem(DRAFT_KEY, JSON.stringify(payload)) } catch { /* over quota: skip */ }
-      }, [prompt, negativePrompt, seedText, reference, referenceUrlDraft, sizeMode, customWidth, customHeight, durationFrames, customFrames, stepsMode, customSteps, x264Preset, outputQuality, upscale, upscaleScale, extraText, advancedOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+      }, [prompt, negativePrompt, improvedPrompt, improvedNegative, seedText, reference, referenceUrlDraft, sizeMode, customWidth, customHeight, durationFrames, customFrames, stepsMode, customSteps, x264Preset, outputQuality, upscale, upscaleScale, extraText, advancedOpen]) // eslint-disable-line react-hooks/exhaustive-deps
 
       /** Remove one video from the library; the first click only arms the card. */
       const onDeleteEntry = async (file) => {
@@ -780,7 +795,7 @@ window.__ModuleLoader__.load({
           return
         }
         setResetArmed(false)
-        setPrompt(''); setNegativePrompt(''); setSeedText('')
+        setPrompt(''); setNegativePrompt(''); setImprovedPrompt(''); setImprovedNegative(''); setSeedText('')
         setReference(null); setReferenceUrlDraft('')
         setSizeMode('832x480'); setCustomWidth('832'); setCustomHeight('480')
         setDurationFrames(97); setCustomFrames('97'); setStepsMode(4); setCustomSteps('4')
@@ -805,7 +820,7 @@ window.__ModuleLoader__.load({
             method: 'POST',
             body: JSON.stringify({ prompt, provider, model }),
           })
-          if (typeof data.text === 'string' && data.text !== '') setPrompt(data.text)
+          if (typeof data.text === 'string' && data.text !== '') setImprovedPrompt(data.text)
           // Remember the chosen route for the next visit.
           void api('settings', { method: 'POST', body: JSON.stringify({ improveProvider: provider, improveModel: model }) }).catch(() => undefined)
         } catch (error) {
@@ -828,7 +843,7 @@ window.__ModuleLoader__.load({
             method: 'POST',
             body: JSON.stringify({ prompt: negativePrompt, provider, model, kind: 'negative' }),
           })
-          if (typeof data.text === 'string' && data.text !== '') setNegativePrompt(data.text)
+          if (typeof data.text === 'string' && data.text !== '') setImprovedNegative(data.text)
         } catch (error) {
           setFormError(t('generate.improveError', { message: error instanceof Error ? error.message : String(error) }))
         } finally {
@@ -879,7 +894,7 @@ window.__ModuleLoader__.load({
       }
 
       const onGenerate = async () => {
-        if (prompt.trim() === '' || generating) return
+        if (prompt.trim() === '' && improvedPrompt.trim() === '') return
         if (reference === null) {
           setFormError(t('generate.referenceRequired'))
           return
@@ -899,12 +914,14 @@ window.__ModuleLoader__.load({
         setJobNotice(null)
         try {
           const seed = seedText.trim() === '' ? undefined : Number(seedText.trim())
+          const effectivePrompt = improvedPrompt.trim() !== '' ? improvedPrompt.trim() : prompt.trim()
+          const effectiveNegative = improvedNegative.trim() !== '' ? improvedNegative.trim() : negativePrompt.trim()
           const body = {
-            prompt,
+            prompt: effectivePrompt,
             size: effectiveSize(),
             numFrames: effectiveFrames(),
             steps: effectiveSteps(),
-            ...(negativePrompt.trim() === '' ? {} : { negativePrompt: negativePrompt.trim() }),
+            ...(effectiveNegative === '' ? {} : { negativePrompt: effectiveNegative }),
             ...(seed === undefined ? {} : { seed }),
             ...(reference !== null ? { referenceUrl: await prepareReference(reference.value, effectiveSize()) } : {}),
             ...(referenceUrlDraft.trim() !== '' && reference === null ? { referenceUrl: referenceUrlDraft.trim() } : {}),
@@ -1082,7 +1099,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'wv-cardHead' },
               h('h2', { className: 'wv-cardTitle' }, t('generate.title')),
               h('span', { className: 'wv-cardHint' }, t('generate.queuedHint'))),
-            h(Field, { label: t('generate.prompt') },
+            h(Field, { label: t('generate.prompt'), hint: t('generate.promptHint') },
               h('textarea', {
                 className: 'wv-textarea', rows: 4,
                 placeholder: t('generate.promptPlaceholder'),
@@ -1107,6 +1124,12 @@ window.__ModuleLoader__.load({
                     key: `${option.provider} ${option.model}`, value: `${option.provider} ${option.model}`,
                   }, `${option.providerName} / ${option.name}`)))),
             h('span', { className: 'wv-hint' }, t('generate.improveEnglishHint')),
+            h(Field, { label: t('generate.promptImproved'), hint: t('generate.promptImprovedHint') },
+              h('textarea', {
+                className: 'wv-textarea', rows: 3,
+                placeholder: t('generate.promptImprovedPlaceholder'),
+                value: improvedPrompt, onChange: e => setImprovedPrompt(e.target.value),
+              })),
             h(Field, { label: t('generate.reference'), hint: t('generate.referenceHint') },
               reference !== null
                 ? h('div', { className: 'wv-refPreview' },
@@ -1219,7 +1242,13 @@ window.__ModuleLoader__.load({
                   type: 'button', className: 'wv-btn sm outline',
                   disabled: improvingNegative || negativePrompt.trim() === '',
                   onClick: onImproveNegative,
-                }, improvingNegative === true ? t('generate.improving') : t('generate.improveNegative')))),
+                }, improvingNegative === true ? t('generate.improving') : t('generate.improveNegative'))),
+              h('input', {
+                className: 'wv-input', type: 'text', spellCheck: false,
+                placeholder: t('generate.negativeImprovedPlaceholder'),
+                value: improvedNegative, onChange: e => setImprovedNegative(e.target.value),
+                'aria-label': t('generate.negativeImproved'),
+              })),
             h('details', { className: 'wv-details', open: advancedOpen, onToggle: e => setAdvancedOpen(e.target.open) },
               h('summary', null, t('generate.advanced')),
               h('div', { className: 'wv-grid' },
@@ -1251,7 +1280,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'wv-row' },
               h('button', {
                 type: 'button', className: 'wv-btn primary',
-                disabled: generating || improving || prompt.trim() === '' || reference === null,
+                disabled: generating || improving || (prompt.trim() === '' && improvedPrompt.trim() === '') || reference === null,
                 onClick: onGenerate,
               }, generating === true ? t('generate.generating') : t('generate.submit')),
               h('button', {

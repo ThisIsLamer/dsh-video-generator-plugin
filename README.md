@@ -18,6 +18,9 @@ for example a Wan 2.2 I2V model served by SGLang behind a LiteLLM gateway.
   or image URL (URLs are downloaded once on the host, so no CORS is needed); the
   image's aspect ratio carries into the video. The served pipeline implements I2V
   only, so the panel keeps the image mandatory.
+- **Draft and improved prompts** — write the description (and the negative prompt) in any
+  language; “Improve” fills separate English fields, and generation sends the improved
+  field when filled, otherwise the draft. Both fields stay editable and persist.
 - **Improve prompt** — one button rewrites your draft through any model configured in
   your Harness; the model is picked from the live model catalog and remembered.
   The result always comes back in **English** (translated when needed) — the video
