@@ -49,13 +49,19 @@ const ctx = {
     async unset(ref) { credentials.delete(ref) },
   },
   llm: {
+    calls: [],
     stream(options) {
       assert.ok(options.provider && options.model, 'llm stream needs provider/model')
-      assert.match(options.system, /ALWAYS in English/, 'improve prompt must demand English output')
+      ctx.llm.calls.push(options.system)
+      const isTranslation = options.system.includes('You are a translator.')
+      if (!isTranslation) {
+        assert.match(options.system, /MUST be written in English only/, 'improve prompt must demand English output')
+      }
       async function* generate() {
         yield { type: 'block-start', index: 0, blockType: 'text' }
-        yield { type: 'text-delta', index: 0, text: 'A cinematic ' }
-        yield { type: 'text-delta', index: 0, text: 'improved prompt.' }
+        // First pass: the model ignores the rule and answers in Russian (user-reported bug).
+        // Translation fallback: plain English.
+        yield { type: 'text-delta', index: 0, text: isTranslation ? 'A cinematic improved prompt.' : 'Кошка смотрит на бабочку, кинематографично' }
         yield { type: 'finish', reason: { kind: 'stop' } }
       }
       return generate()
@@ -278,11 +284,15 @@ console.log('✔ file served with range')
 // 7. improve prompt through the fake llm.
 response = await callRoute('improve', {
   method: 'POST',
-  body: JSON.stringify({ prompt: 'cat', provider: 'deepseek-official', model: 'deepseek-v4-flash' }),
+  body: JSON.stringify({ prompt: 'Кошка смотрит на бабочку', provider: 'deepseek-official', model: 'deepseek-v4-flash' }),
 })
 data = await response.json()
+assert.equal(response.status, 200)
 assert.equal(data.text, 'A cinematic improved prompt.')
-console.log('✔ improve prompt works')
+assert.equal(/[А-Яа-яЁё]/.test(data.text), false, 'final text has no Cyrillic')
+assert.equal(ctx.llm.calls.length, 2, 'Russian first answer triggered the translation fallback')
+assert.match(ctx.llm.calls[1], /translator/, 'second call is the plain translator')
+console.log('✔ improve prompt forces English via translation fallback')
 
 // 8. missing key produces a clear error.
 await ctx.credentials.unset('WAN_VIDEOS_API_KEY')

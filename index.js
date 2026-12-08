@@ -762,17 +762,46 @@ async function serveLibraryFile(ctx, settings, request) {
 // ---------------------------------------------------------------- improve --
 
 const IMPROVE_SYSTEM = [
-  'You are a prompt engineer for the Wan 2.2 diffusion video model.',
-  'Rewrite the user\'s draft into one vivid video-generation prompt, ALWAYS in English:',
-  'the video model understands English far better than any other language, so translate the draft when it is written in another language.',
+  'You are a prompt engineer for the Wan 2.2 text-to-video diffusion model.',
+  'Your ONE job: rewrite the user\'s draft as a single vivid video-generation prompt.',
+  'LANGUAGE RULE — this rule is absolute and overrides everything else:',
+  'the Wan video model understands English far better than any other language,',
+  'so your output MUST be written in English only, always.',
+  'When the draft is written in Russian or any other language, fully translate every idea into natural, fluent English.',
+  'Never write Cyrillic letters or any non-English words in your output.',
   'Describe the subject, its action, the environment, lighting, mood, camera movement, and visual style;',
-  'prefer concrete cinematic language over abstract adjectives.',
-  'Keep the draft\'s intent; do not answer with anything except the improved English prompt itself —',
-  'no preamble, no quotes, no explanations.',
+  'prefer concrete cinematic language over abstract adjectives; keep the draft\'s intent.',
+  'Answer with the improved English prompt itself and nothing else —',
+  'no preamble, no quotes, no explanations, no remarks about language.',
 ].join(' ')
 
+/** Fallback pass used only when the first answer still contains Cyrillic. */
+const TRANSLATE_SYSTEM = [
+  'You are a translator.',
+  'Translate the user\'s text into plain English.',
+  'Output ONLY the English translation — no preamble, no quotes, no explanations.',
+].join(' ')
+
+/** One complete llm call returning its assembled text; failures become upstream errors. */
+async function streamText(ctx, options) {
+  let text = ''
+  let finish = null
+  for await (const chunk of ctx.llm.stream(Object.freeze(options))) {
+    if (chunk.type === 'text-delta') text += chunk.text
+    else if (chunk.type === 'finish') finish = chunk
+  }
+  if (finish === null) throw new UpstreamError(502, 'the model produced no response')
+  if (finish.reason.kind === 'error' || finish.reason.kind === 'aborted') {
+    throw new UpstreamError(502, `prompt improvement ended with ${finish.reason.kind}: ${finish.reason.failure?.message ?? ''}`.trim())
+  }
+  if (finish.reason.kind !== 'stop') throw new UpstreamError(502, `prompt improvement ended with ${finish.reason.kind}`)
+  const trimmed = text.trim()
+  if (trimmed === '') throw new UpstreamError(502, 'the model returned an empty prompt')
+  return trimmed
+}
+
 async function improvePrompt(ctx, prompt, provider, model, signal) {
-  const options = Object.freeze({
+  let improved = await streamText(ctx, {
     provider,
     model,
     system: IMPROVE_SYSTEM,
@@ -782,18 +811,19 @@ async function improvePrompt(ctx, prompt, provider, model, signal) {
     purpose: 'wan-video-prompt-improve',
     ...(signal === undefined ? {} : { signal }),
   })
-  let text = ''
-  let finish = null
-  for await (const chunk of ctx.llm.stream(options)) {
-    if (chunk.type === 'text-delta') text += chunk.text
-    else if (chunk.type === 'finish') finish = chunk
+  // The model ignored the English rule and answered in the draft's language:
+  // run one plain-translation pass so the panel never hands Wan Cyrillic text.
+  if (/[А-Яа-яЁё]/.test(improved)) {
+    improved = await streamText(ctx, {
+      provider,
+      model,
+      system: TRANSLATE_SYSTEM,
+      messages: [{ role: 'user', content: [{ type: 'text', text: improved }] }],
+      temperature: 0,
+      maxTokens: 700,
+      purpose: 'wan-video-prompt-improve',
+      ...(signal === undefined ? {} : { signal }),
+    })
   }
-  if (finish === null) throw new UpstreamError(502, 'the model produced no response')
-  if (finish.reason.kind === 'error' || finish.reason.kind === 'aborted') {
-    throw new UpstreamError(502, `prompt improvement ended with ${finish.reason.kind}: ${finish.reason.failure?.message ?? ''}`.trim())
-  }
-  if (finish.reason.kind !== 'stop') throw new UpstreamError(502, `prompt improvement ended with ${finish.reason.kind}`)
-  const improved = text.trim()
-  if (improved === '') throw new UpstreamError(502, 'the model returned an empty prompt')
   return improved
 }

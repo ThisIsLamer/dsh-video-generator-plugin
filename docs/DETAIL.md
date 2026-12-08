@@ -27,7 +27,7 @@ served through the OpenAI Videos API (`POST /videos` → `GET /videos/{id}` →
   configured in this Harness; the model is picked from the live model catalog,
   and the choice is remembered. The improved prompt always comes back in
   **English** — translated when the draft was written in another language —
-  because the video model understands English best.
+  because the video model understands English best. If the model still answers in the draft's language, the host runs one automatic plain-translation pass, so the prompt handed to Wan is always English.
 - **Every generation parameter the endpoint understands**: size (presets
   832×480 fast / 1280×720 quality, or custom width×height), duration (4 s / 5 s
   presets mapped to 97 / 121 frames at 24 fps, or a custom frame count that
