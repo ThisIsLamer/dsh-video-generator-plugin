@@ -19,6 +19,8 @@ for example a Wan 2.2 I2V model served by SGLang behind a LiteLLM gateway.
   ratio carries into the video.
 - **Improve prompt** — one button rewrites your draft through any model configured in
   your Harness; the model is picked from the live model catalog and remembered.
+  The result always comes back in **English** (translated when needed) — the video
+  model understands English best.
 - **Every generation parameter the endpoint understands**:
   - size: `832x480` (fast) / `1280x720` (quality) presets or custom `W×H`
   - duration: 4 s / 5 s presets (97 / 121 frames at 24 fps) or a custom frame count (`4n+1`)

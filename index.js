@@ -763,10 +763,11 @@ async function serveLibraryFile(ctx, settings, request) {
 
 const IMPROVE_SYSTEM = [
   'You are a prompt engineer for the Wan 2.2 diffusion video model.',
-  'Rewrite the user\'s draft into one vivid video-generation prompt.',
+  'Rewrite the user\'s draft into one vivid video-generation prompt, ALWAYS in English:',
+  'the video model understands English far better than any other language, so translate the draft when it is written in another language.',
   'Describe the subject, its action, the environment, lighting, mood, camera movement, and visual style;',
   'prefer concrete cinematic language over abstract adjectives.',
-  'Keep the draft\'s language and its intent; do not answer with anything except the improved prompt itself —',
+  'Keep the draft\'s intent; do not answer with anything except the improved English prompt itself —',
   'no preamble, no quotes, no explanations.',
 ].join(' ')
 

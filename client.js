@@ -61,6 +61,7 @@ window.__ModuleLoader__.load({
       'generate.improveModel': 'Improvement model',
       'generate.improveModelHint': 'Chosen from the models configured in this Harness',
       'generate.improveError': 'Could not improve the prompt: {message}',
+      'generate.improveEnglishHint': 'The improved prompt always comes back in English — the video model understands it best',
       'generate.reference': 'Reference image (image to video)',
       'generate.referenceHint': 'The first frame; required — this endpoint is image-to-video. Aspect ratio carries into the video',
       'generate.referenceUpload': 'Choose image',
@@ -165,6 +166,7 @@ window.__ModuleLoader__.load({
       'generate.improveModel': 'Модель для улучшения',
       'generate.improveModelHint': 'Выбирается из моделей, настроенных в этом Harness',
       'generate.improveError': 'Не удалось улучшить описание: {message}',
+      'generate.improveEnglishHint': 'Улучшенное описание всегда на английском — видео-модель понимает его лучше всего',
       'generate.reference': 'Картинка-референс (image to video)',
       'generate.referenceHint': 'Стартовый кадр; обязателен — эндпоинт работает как image-to-video. Аспект картинки переносится в видео',
       'generate.referenceUpload': 'Выбрать картинку',
@@ -869,6 +871,7 @@ window.__ModuleLoader__.load({
                   : modelOptions.map(option => h('option', {
                     key: `${option.provider} ${option.model}`, value: `${option.provider} ${option.model}`,
                   }, `${option.providerName} / ${option.name}`)))),
+            h('span', { className: 'wv-hint' }, t('generate.improveEnglishHint')),
             h(Field, { label: t('generate.reference'), hint: t('generate.referenceHint') },
               reference !== null
                 ? h('div', { className: 'wv-refPreview' },

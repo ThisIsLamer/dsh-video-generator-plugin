@@ -25,7 +25,9 @@ served through the OpenAI Videos API (`POST /videos` → `GET /videos/{id}` →
   model list is read from `/models` and the served model is shown in the header.
 - **Improve prompt.** One button rewrites the draft through any model
   configured in this Harness; the model is picked from the live model catalog,
-  and the choice is remembered.
+  and the choice is remembered. The improved prompt always comes back in
+  **English** — translated when the draft was written in another language —
+  because the video model understands English best.
 - **Every generation parameter the endpoint understands**: size (presets
   832×480 fast / 1280×720 quality, or custom width×height), duration (4 s / 5 s
   presets mapped to 97 / 121 frames at 24 fps, or a custom frame count that

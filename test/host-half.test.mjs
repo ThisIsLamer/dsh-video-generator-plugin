@@ -51,6 +51,7 @@ const ctx = {
   llm: {
     stream(options) {
       assert.ok(options.provider && options.model, 'llm stream needs provider/model')
+      assert.match(options.system, /ALWAYS in English/, 'improve prompt must demand English output')
       async function* generate() {
         yield { type: 'block-start', index: 0, blockType: 'text' }
         yield { type: 'text-delta', index: 0, text: 'A cinematic ' }
